@@ -1,32 +1,75 @@
-
+# Laravel Standard
 /node_modules
 /public/hot
 /public/storage
 /storage/*.key
 /vendor
-/storage/debugbar/
-/storage/framework/
 .env
-.env.backup
+.env.*
+!.env.example
 .phpunit.result.cache
 Homestead.json
 Homestead.yaml
 npm-debug.log
 yarn-error.log
-.idea
-public/uploads
-*.zip
-public/client
-.well-known
-*.DS_Store
 
-# Local environment files (exclude these)
+# Storage (logs, cache, sessions)
+/storage/debugbar/
+/storage/framework/cache/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+/storage/logs/*
+/storage/app/public/*
+!/storage/framework/.gitkeep
+!/storage/framework/cache/.gitkeep
+!/storage/framework/sessions/.gitkeep
+!/storage/framework/views/.gitkeep
+!/storage/logs/.gitkeep
+
+# Bootstrap cache
+/bootstrap/cache/*
+!/bootstrap/cache/.gitkeep
+
+# IDE & OS
+.idea
+.vscode
+*.DS_Store
+*.swp
+*.swo
+*~
+Thumbs.db
+
+# Database backups & dumps
+*.sql
+*.sql.gz
+*.dump
+/database/backups/
+
+# Credentials & secrets
+*.pem
+*.key
+*.crt
+*.p12
+/credentials/
+/.secrets/
+
+# Docker local overrides
 docker.env.local
 docker-compose.local.yml
+docker-compose.override.yml
 DOCKER_README.local.md
 
-# Keep AWS deployment files (include these in GitHub)
-# docker.env.dev
-# docker-compose.dev.yml
-# deploy-aws.sh
+# Uploads & generated files
+public/uploads
+public/client
+*.zip
+
+# SSL/Certbot
+.well-known
+
+# Project specific
 .heimdall/
+
+# Temporary files
+/storage/app/temp/*
+!/storage/app/temp/.gitkeep

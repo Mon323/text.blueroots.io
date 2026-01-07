@@ -1,4 +1,0 @@
-services:
-  queue:
-    deploy:
-      replicas: 5
