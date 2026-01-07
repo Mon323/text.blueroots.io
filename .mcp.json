@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "heimdall-nexus_sms_0823ca68": {
+      "type": "stdio",
+      "command": "heimdall-mcp",
+      "args": [],
+      "env": {
+        "PROJECT_PATH": "/opt/nexus-sms/nexus-sms"
+      }
+    },
+    "shadcn": {
+      "command": "npx",
+      "args": ["shadcn@latest", "mcp"]
+    }
+  }
+}

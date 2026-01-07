@@ -1,0 +1,32 @@
+
+/node_modules
+/public/hot
+/public/storage
+/storage/*.key
+/vendor
+/storage/debugbar/
+/storage/framework/
+.env
+.env.backup
+.phpunit.result.cache
+Homestead.json
+Homestead.yaml
+npm-debug.log
+yarn-error.log
+.idea
+public/uploads
+*.zip
+public/client
+.well-known
+*.DS_Store
+
+# Local environment files (exclude these)
+docker.env.local
+docker-compose.local.yml
+DOCKER_README.local.md
+
+# Keep AWS deployment files (include these in GitHub)
+# docker.env.dev
+# docker-compose.dev.yml
+# deploy-aws.sh
+.heimdall/

@@ -1,0 +1,224 @@
+[2026-01-06 18:38:22] production.ERROR: Exception occurred {"exception":"RuntimeException","message":"View path not found.","file":"/var/www/vendor/laravel/framework/src/Illuminate/Foundation/Console/ViewClearCommand.php","line":59,"url":"https://text.blueroots.io","method":"GET","user_id":null,"user_agent":"Symfony","ip_address":"127.0.0.1","timestamp":"2026-01-07T00:38:22.088980Z"} 
+[2026-01-06 18:38:22] production.ERROR: View path not found. {"exception":"[object] (RuntimeException(code: 0): View path not found. at /var/www/vendor/laravel/framework/src/Illuminate/Foundation/Console/ViewClearCommand.php:59)
+[stacktrace]
+#0 /var/www/vendor/laravel/framework/src/Illuminate/Container/BoundMethod.php(36): Illuminate\\Foundation\\Console\\ViewClearCommand->handle()
+#1 /var/www/vendor/laravel/framework/src/Illuminate/Container/Util.php(41): Illuminate\\Container\\BoundMethod::Illuminate\\Container\\{closure}()
+#2 /var/www/vendor/laravel/framework/src/Illuminate/Container/BoundMethod.php(93): Illuminate\\Container\\Util::unwrapIfClosure(Object(Closure))
+#3 /var/www/vendor/laravel/framework/src/Illuminate/Container/BoundMethod.php(35): Illuminate\\Container\\BoundMethod::callBoundMethod(Object(Illuminate\\Foundation\\Application), Array, Object(Closure))
+#4 /var/www/vendor/laravel/framework/src/Illuminate/Container/Container.php(662): Illuminate\\Container\\BoundMethod::call(Object(Illuminate\\Foundation\\Application), Array, Array, NULL)
+#5 /var/www/vendor/laravel/framework/src/Illuminate/Console/Command.php(211): Illuminate\\Container\\Container->call(Array)
+#6 /var/www/vendor/symfony/console/Command/Command.php(326): Illuminate\\Console\\Command->execute(Object(Symfony\\Component\\Console\\Input\\ArgvInput), Object(Illuminate\\Console\\OutputStyle))
+#7 /var/www/vendor/laravel/framework/src/Illuminate/Console/Command.php(180): Symfony\\Component\\Console\\Command\\Command->run(Object(Symfony\\Component\\Console\\Input\\ArgvInput), Object(Illuminate\\Console\\OutputStyle))
+#8 /var/www/vendor/symfony/console/Application.php(1096): Illuminate\\Console\\Command->run(Object(Symfony\\Component\\Console\\Input\\ArgvInput), Object(Symfony\\Component\\Console\\Output\\ConsoleOutput))
+#9 /var/www/vendor/symfony/console/Application.php(324): Symfony\\Component\\Console\\Application->doRunCommand(Object(Illuminate\\Foundation\\Console\\ViewClearCommand), Object(Symfony\\Component\\Console\\Input\\ArgvInput), Object(Symfony\\Component\\Console\\Output\\ConsoleOutput))
+#10 /var/www/vendor/symfony/console/Application.php(175): Symfony\\Component\\Console\\Application->doRun(Object(Symfony\\Component\\Console\\Input\\ArgvInput), Object(Symfony\\Component\\Console\\Output\\ConsoleOutput))
+#11 /var/www/vendor/laravel/framework/src/Illuminate/Foundation/Console/Kernel.php(201): Symfony\\Component\\Console\\Application->run(Object(Symfony\\Component\\Console\\Input\\ArgvInput), Object(Symfony\\Component\\Console\\Output\\ConsoleOutput))
+#12 /var/www/artisan(35): Illuminate\\Foundation\\Console\\Kernel->handle(Object(Symfony\\Component\\Console\\Input\\ArgvInput), Object(Symfony\\Component\\Console\\Output\\ConsoleOutput))
+#13 {main}
+"} 
+[2026-01-06 18:41:09] production.WARNING: HTTP 404 Client Error {"url":"https://text.blueroots.io/assets/img/world_pattern.svg","method":"GET","status_code":404,"user_id":null,"user_agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36","ip_address":"172.20.0.1","request_data":[],"timestamp":"2026-01-07T00:41:09.752731Z"} 
+[2026-01-06 18:42:38] production.INFO: Infobip SMS Inbound Message Received {"payload":{"results":[{"event":"MO","sender":"14696856650","destination":"12544335178","channel":"SMS","receivedAt":"2026-01-07T00:34:14.835+0000","messageId":"4838536636272342331","pairedMessageId":null,"callbackData":null,"messageCount":1,"content":[{"type":"TEXT","text":"STOP","cleanText":"STOP","keyword":null}],"metadata":[]}]},"headers":{"x-forwarded-proto":["https"],"x-forwarded-host":["text.blueroots.io"],"x-forwarded-for":["193.105.74.58"],"cookie":["user_locale=eyJpdiI6IkNLME5aQWxjNm9zMGhDdUptRnlnZnc9PSIsInZhbHVlIjoibERXQ2ZQYlFDakgvVldhZGlocVozNUtBK1FuWTlUT3dGNkY1MFVkWUZTSFdVRGk2ak1Lald1R2dXMVZnQUpESyIsIm1hYyI6IjUzNDUxY2IyNGUxNjM0MWMwODZlMDBmNGNkNjIyMmE2ODM2ZWI0NTVhYTZjZTNhODhiNmEyZGYxOTQ0Zjg2MDAiLCJ0YWciOiIifQ%3D%3D"],"content-type":["application/json; charset=utf-8"],"connection":["keep-alive"],"cf-warp-tag-id":["dd6d2c0c-3bd5-4d1c-a4a8-ad4f347d58e4"],"cf-visitor":["{\"scheme\":\"https\"}"],"cf-ray":["9b9f6a966e359748-FRA"],"cf-ipcountry":["DE"],"cf-connecting-ip":["193.105.74.58"],"cdn-loop":["cloudflare; loops=1"],"accept-encoding":["gzip, br"],"accept":["*/*"],"content-length":["415"],"user-agent":["java/socket"],"host":["text.blueroots.io"]}} 
+[2026-01-06 18:42:38] production.INFO: Infobip webhook validation passed {"ip":"172.20.0.1","user_agent":"java/socket","content_type":"application/json; charset=utf-8","results_count":1} 
+[2026-01-06 18:42:38] production.INFO: Processing inbound SMS message {"message_count":1,"payload_sample":{"from":"14696856650","to":"12544335178","text_preview":"STOP"}} 
+[2026-01-06 18:42:38] production.INFO: Processing SMS message {"from":"14696856650","to":"12544335178","message_id":"4838536636272342331","keyword":null,"text_length":4} 
+[2026-01-06 18:42:38] production.INFO: Contact updated/created for inbound message {"customer_id":7,"phone_number":"14696856650"} 
+[2026-01-06 18:42:38] production.INFO: Processing auto-reply rules {"customer_id":7,"from":"14696856650","to":"12544335178","keyword":null,"message_type":"SMS","text_preview":"STOP"} 
+[2026-01-06 18:42:38] production.INFO: Retrieved auto-reply rules {"customer_id":7,"rules_count":1,"rules":{"Illuminate\\Support\\Collection":[{"id":13,"name":"Stop","keywords":"STOP, Stop, stop, Remove me"}]}} 
+[2026-01-06 18:42:38] production.INFO: Checking auto-reply rule {"rule_id":13,"rule_name":"Stop","keywords":"STOP, Stop, stop, Remove me","message_text":"STOP","from_number":"14696856650"} 
+[2026-01-06 18:42:38] production.INFO: Testing keywords for match {"rule_id":13,"keywords":["STOP","Stop","stop","Remove me"],"message_text":"STOP"} 
+[2026-01-06 18:42:38] production.INFO: Keyword match test {"rule_id":13,"trigger_keyword":"STOP","message_text":"STOP","match_result":true} 
+[2026-01-06 18:42:38] production.INFO: Auto-reply keyword matched {"rule_id":13,"matched_keyword":"STOP","message_text":"STOP"} 
+[2026-01-06 18:42:38] production.INFO: Sending auto-reply {"rule_id":13,"customer_id":7,"from":"14696856650","to":"12544335178"} 
+[2026-01-06 18:42:38] production.INFO: Auto-reply triggered {"responder_id":13,"from_number":"14696856650","triggered_at":"2026-01-07T00:42:38.857012Z"} 
+[2026-01-06 18:42:38] production.INFO: Auto-reply queued successfully {"queue_id":550649,"rule_id":13,"reply_text_length":22,"contact_list_id":null} 
+[2026-01-06 18:42:38] production.INFO: SMS message processed successfully {"inbound_message_id":16495,"customer_id":7,"from":"14696856650"} 
+[2026-01-06 18:42:38] production.INFO: Inbound SMS processing completed {"processed":1,"errors":0} 
+[2026-01-06 18:42:38] production.INFO: SMS Send Job - Gateway Selection {"dynamic_gateway_id":1,"customer_id":7,"message_id":550649,"to":"14696856650","from":"12544335178","sms_type":"sms"} 
+[2026-01-06 18:42:38] production.DEBUG: Gateway authorization granted via approved sender ID {"customer_id":7,"gateway_id":1} 
+[2026-01-06 18:42:38] production.INFO: SMS Send Job - Gateway Found {"gateway_id":1,"gateway_name":"InfoBip Gateway","prefill_name":"InfoBip Custom","status":"active"} 
+[2026-01-06 18:42:38] production.INFO: SMS Send Job - Using InfoBip Custom PHP Class {"gateway_id":1,"gateway_name":"InfoBip Gateway","to":"14696856650","from":"12544335178","message_length":22} 
+[2026-01-06 18:42:38] production.INFO: SMS Send Job - InfoBip Custom Credentials {"has_api_key":true,"has_url":true,"has_base_code":true,"prefix_key":"App"} 
+[2026-01-06 18:42:38] production.INFO: SMS Send Job - InfoBip Custom Starting {"message_id":550649,"to":"14696856650","from":"12544335178","has_message_files":false,"message_files_debug":[]} 
+[2026-01-06 18:42:38] production.INFO: Infobip SMS Send - Request Payload {"message_type":"SMS","sending_url":"https://yp1yep.api.infobip.com/sms/3/messages","payload":{"messages":[{"sender":"12544335178","destinations":[{"to":"14696856650"}],"content":{"text":"You've been opted out!"},"webhooks":{"delivery":{"url":"https://text.blueroots.io/api/webhooks/infobip/sms/delivery"}}}],"options":{"sendingSpeedLimit":{"amount":600,"timeUnit":"MINUTE"}}},"headers":{"Authorization":"App 7393b6b9fa939a179f57d80accfcc730-6a9bb982-a7ad-4306-96d6-69b0f6d19667","Content-Type":"application/json","Accept":"application/json"}} 
+[2026-01-06 18:42:39] production.INFO: Infobip SMS Send - Success {"message_type":"SMS","status_code":200,"messages_count":1,"response_data":{"bulkId":"17677465594457950480116","messages":[{"messageId":"17677465594457950480117","status":{"groupId":1,"groupName":"PENDING","id":26,"name":"PENDING_ACCEPTED","description":"Message sent to next instance"},"destination":"14696856650"}]}} 
+[2026-01-06 18:42:39] production.INFO: Stored Infobip message ID for webhook tracking {"queue_id":550649,"infobip_message_id":"17677465594457950480117"} 
+[2026-01-06 18:42:39] production.INFO: SMS Send Job - InfoBip Custom Success {"gateway_id":1,"to":"14696856650","from":"12544335178"} 
+[2026-01-06 18:42:39] production.INFO: SMS Send Job - InfobipCustom Success {"sms_queue_id":550649,"infobip_message_id":"17677465594457950480117"} 
+[2026-01-06 18:42:42] production.INFO: Infobip webhook validation passed {"ip":"172.20.0.1","user_agent":"java/socket","content_type":"application/json; charset=utf-8","results_count":1} 
+[2026-01-06 18:42:44] production.INFO: Tracking message cost {"message_id":550649,"cost":0.0065,"currency":"USD","type":"SMS"} 
+[2026-01-06 18:42:44] production.INFO: Message cost tracked successfully {"message_id":550649,"cost":0.0065} 
+[2026-01-06 18:42:49] production.INFO: CheckDuplicates called {"method":"POST","has_file":true,"has_mapping":true,"all_params":["_token","csv_mapping","exclude_opt_out","import_xls"]} 
+[2026-01-06 18:42:49] production.INFO: File details {"name":"import1.xlsx","size":9965,"mime":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"} 
+[2026-01-06 18:42:49] production.INFO: Starting Excel::toArray()  
+[2026-01-06 18:42:49] production.INFO: Excel::toArray() completed {"sheets":3} 
+[2026-01-06 18:42:49] production.INFO: Excel file parsed successfully {"rows":6} 
+[2026-01-06 18:42:49] production.INFO: CSV mapping received in checkDuplicates {"mapping":{"number":"number","First_name":"first_name","Last_name":"last_name"}} 
+[2026-01-06 18:42:49] production.INFO: CSV headers extracted {"headers":["number","First_name","Last_name"],"total_columns":3} 
+[2026-01-06 18:42:49] production.INFO: CheckDuplicates returning result {"valid_count":3,"duplicate_count":0,"invalid_count":0} 
+[2026-01-06 18:43:01] production.INFO: MMS Campaign Debug {"from_selected_type":"mms","hasFile_message_files":true,"all_files":{"import_xls":{"Illuminate\\Http\\UploadedFile":"/tmp/phptSAqcm"},"message_files":[{"Illuminate\\Http\\UploadedFile":"/tmp/php6rDG6m"}]},"all_input":{"submission_token":"1767746579514_mx1wpevjp","check_schedule":"0","title":"test","from_selected_type":"mms","type":"number","recipient_type":"import_xls","from_number":["{\"number\":\"12544335178\",\"type\":\"from\"}"],"exclude_opt_out":"1","csv_mapping":"{\"number\":\"number\",\"First_name\":\"first_name\",\"Last_name\":\"last_name\"}","start_date":"2026-01-06","end_date":"2026-01-06","start_time":"18:43","end_time":"18:43","import_xls":{"Illuminate\\Http\\UploadedFile":"/tmp/phptSAqcm"},"message_files":[{"Illuminate\\Http\\UploadedFile":"/tmp/php6rDG6m"}]}} 
+[2026-01-06 18:43:01] production.INFO: MMS files detected, starting processing {"files_count":1,"file_names":["99d87e9b-8f26-41ff-9820-c9a31f98f508.png"]} 
+[2026-01-06 18:43:01] production.WARNING: Linode credentials not configured, using local storage  
+[2026-01-06 18:43:01] production.INFO: Campaign MMS files processed successfully {"campaign_type":"mms","files_count":1,"files":["https://text.blueroots.io/uploads/921ec92b-ae08-4aa1-a32e-16626aa15545.png"]} 
+[2026-01-06 18:43:01] production.INFO: CampaignController: Before Excel::import {"campaign_id":297,"from_selected_type":"mms","messageFiles":["https://text.blueroots.io/uploads/921ec92b-ae08-4aa1-a32e-16626aa15545.png"],"messageFiles_count":1} 
+[2026-01-06 18:43:01] production.INFO: CSV mapping data received {"raw_data":"{\"number\":\"number\",\"First_name\":\"first_name\",\"Last_name\":\"last_name\"}","parsed_data":{"number":"number","First_name":"first_name","Last_name":"last_name"}} 
+[2026-01-06 18:43:01] production.INFO: RawCampaignContactsImport initialized {"campaign_id":297,"group_id":185,"has_csv_mapping":true,"csv_mapping":{"number":"number","First_name":"first_name","Last_name":"last_name"}} 
+[2026-01-06 18:43:01] production.INFO: RawCampaignContactsImport starting {"group_id":185,"campaign_id":297} 
+[2026-01-06 18:43:01] production.INFO: RawCampaignContactsImport: Headers extracted {"headers":["number","First_name","Last_name"],"total_columns":3} 
+[2026-01-06 18:43:01] production.INFO: RawCampaignContactsImport completed {"group_id":185,"campaign_id":297} 
+[2026-01-06 18:43:01] production.INFO: Campaign import dispatched with RawCampaignContactsImport {"campaign_id":297,"file":"/var/www/public/uploads/185.xlsx","has_csv_mapping":true} 
+[2026-01-06 18:43:02] production.INFO: Using pre-processed MMS files from import {"files_count":1,"files":["https://text.blueroots.io/uploads/921ec92b-ae08-4aa1-a32e-16626aa15545.png"]} 
+[2026-01-06 18:43:02] production.INFO: MMS Campaign Debug {"from_selected_type":"mms","hasFile_message_files":false,"all_files":[],"all_input":{"regenerate":true,"recipient_type":"group","groups":[185],"pre_generated_from":["12544335178"],"customer_id":7,"campaign_id":297,"from_selected_type":"mms","find_gateway_id":{"12544335178":1},"start_date":"2026-01-06 00:00:00","end_date":"2026-01-06 00:00:00","start_time":"18:43","end_time":"18:43","_processed_message_files":["https://text.blueroots.io/uploads/921ec92b-ae08-4aa1-a32e-16626aa15545.png"]}} 
+[2026-01-06 18:43:02] production.WARNING: MMS campaign submitted without files - this should not happen due to validation  
+[2026-01-06 18:43:02] production.INFO: CampaignCreateChunk: Using bulk processing (no tags) {"message_count":3,"gateway_id":1,"campaign_gateway_id":null,"estimated_api_calls":"1 (vs 3 individual)"} 
+[2026-01-06 18:43:02] production.INFO: BatchSendSms: Processing batch of 3 messages  
+[2026-01-06 18:43:02] production.DEBUG: Gateway authorization granted via approved sender ID {"customer_id":7,"gateway_id":1} 
+[2026-01-06 18:43:02] production.INFO: BatchSendSms - Using TRUE bulk messaging {"gateway_id":1,"message_count":3} 
+[2026-01-06 18:43:02] production.INFO: BatchSendSms - sendBulkChunk starting {"gateway_id":1,"recipient_count":3,"recipients":["12149575957","15550001309","18176662444"],"from":"12544335178","body_preview":"test","has_files":true} 
+[2026-01-06 18:43:02] production.INFO: BatchSendSms - Gateway credentials loaded {"gateway_id":1,"gateway_name":"InfoBip Gateway","has_prefill":true,"prefill_id":30,"prefill_data":{"\u0000*\u0000connection":"mysql","\u0000*\u0000table":"gateway_prefills","\u0000*\u0000primaryKey":"id","\u0000*\u0000keyType":"int","incrementing":true,"\u0000*\u0000with":[],"\u0000*\u0000withCount":[],"preventsLazyLoading":false,"\u0000*\u0000perPage":15,"exists":true,"wasRecentlyCreated":false,"\u0000*\u0000escapeWhenCastingToString":false,"\u0000*\u0000attributes":{"id":30,"name":"InfoBip Custom","description":"","weblink":"{\"method\":\"post\",\"url\":\"{url_base_path}\\/sms\\/2\\/text\\/advanced\"}","message_key":"text","to_mobile_key":"destinations[]","from_mobile_key":"from","mms_mobile_key":null,"headers":"{\"Authorization\":\"App {infobip_api_key}\",\"Content-Type\":\"application\\/json\",\"Accept\":\"application\\/json\"}","others":"{\"channel\":\"SMS\"}","inputs":"[\"infobip_prefix_key\",\"infobip_api_key\",\"url_base_path\"]","created_at":"2025-09-07 01:55:35","updated_at":"2025-09-07 01:55:35"},"\u0000*\u0000original":{"id":30,"name":"InfoBip Custom","description":"","weblink":"{\"method\":\"post\",\"url\":\"{url_base_path}\\/sms\\/2\\/text\\/advanced\"}","message_key":"text","to_mobile_key":"destinations[]","from_mobile_key":"from","mms_mobile_key":null,"headers":"{\"Authorization\":\"App {infobip_api_key}\",\"Content-Type\":\"application\\/json\",\"Accept\":\"application\\/json\"}","others":"{\"channel\":\"SMS\"}","inputs":"[\"infobip_prefix_key\",\"infobip_api_key\",\"url_base_path\"]","created_at":"2025-09-07 01:55:35","updated_at":"2025-09-07 01:55:35"},"\u0000*\u0000changes":[],"\u0000*\u0000casts":[],"\u0000*\u0000classCastCache":[],"\u0000*\u0000attributeCastCache":[],"\u0000*\u0000dateFormat":null,"\u0000*\u0000appends":[],"\u0000*\u0000dispatchesEvents":[],"\u0000*\u0000observables":[],"\u0000*\u0000relations":[],"\u0000*\u0000touches":[],"timestamps":true,"usesUniqueIds":false,"\u0000*\u0000hidden":[],"\u0000*\u0000visible":[],"\u0000*\u0000fillable":[],"\u0000*\u0000guarded":["*"]}} 
+[2026-01-06 18:43:02] production.INFO: Infobip setFiles() called {"files_received":["https://text.blueroots.io/uploads/921ec92b-ae08-4aa1-a32e-16626aa15545.png"],"files_count":1,"mms_files_set":["https://text.blueroots.io/uploads/921ec92b-ae08-4aa1-a32e-16626aa15545.png"]} 
+[2026-01-06 18:43:02] production.INFO: BatchSendSms - MMS files loaded {"files_count":1,"files":["https://text.blueroots.io/uploads/921ec92b-ae08-4aa1-a32e-16626aa15545.png"]} 
+[2026-01-06 18:43:02] production.INFO: BatchSendSms - Calling Infobip sendBulk() {"recipient_count":3,"from":"12544335178"} 
+[2026-01-06 18:43:02] production.INFO: Infobip Bulk Send - Starting {"recipient_count":3,"message_type":"MMS","from":"12544335178","body_length":4,"mms_files":["https://text.blueroots.io/uploads/921ec92b-ae08-4aa1-a32e-16626aa15545.png"],"mms_files_empty":false} 
+[2026-01-06 18:43:02] production.INFO: Infobip Bulk Send - API Request {"endpoint":"https://yp1yep.api.infobip.com/mms/2/messages","recipient_count":3,"message_type":"MMS"} 
+[2026-01-06 18:43:03] production.INFO: Infobip Bulk Send - Success {"status_code":200,"recipient_count":3,"response_messages":3} 
+[2026-01-06 18:43:03] production.INFO: BatchSendSms - sendBulk() completed successfully {"result":{"success":true,"recipient_count":3,"infobip_response":{"bulkId":"17677465829567920429021","messages":[{"messageId":"17677465829567920429022","status":{"groupId":1,"groupName":"PENDING","id":26,"name":"PENDING_ACCEPTED","description":"Message sent to next instance"},"destination":"12149575957"},{"messageId":"17677465829567920429023","status":{"groupId":1,"groupName":"PENDING","id":26,"name":"PENDING_ACCEPTED","description":"Message sent to next instance"},"destination":"15550001309"},{"messageId":"17677465829567920429024","status":{"groupId":1,"groupName":"PENDING","id":26,"name":"PENDING_ACCEPTED","description":"Message sent to next instance"},"destination":"18176662444"}]},"status_code":200},"recipient_count":3} 
+[2026-01-06 18:43:03] production.INFO: BatchSendSms - Extracting message IDs from bulk response {"recipient_count":3,"infobip_messages_count":3,"infobip_messages":[{"messageId":"17677465829567920429022","status":{"groupId":1,"groupName":"PENDING","id":26,"name":"PENDING_ACCEPTED","description":"Message sent to next instance"},"destination":"12149575957"},{"messageId":"17677465829567920429023","status":{"groupId":1,"groupName":"PENDING","id":26,"name":"PENDING_ACCEPTED","description":"Message sent to next instance"},"destination":"15550001309"},{"messageId":"17677465829567920429024","status":{"groupId":1,"groupName":"PENDING","id":26,"name":"PENDING_ACCEPTED","description":"Message sent to next instance"},"destination":"18176662444"}]} 
+[2026-01-06 18:43:03] production.INFO: BatchSendSms - ULTRA FAST bulk success {"group":"da26fd1f6cbba14144cb23dc8a75c6b4","chunk":0,"recipient_count":3,"api_calls_saved":2,"speed_improvement":"5000x faster than individual calls"} 
+[2026-01-06 18:43:03] production.INFO: BatchSendSms - Created conversation threads {"thread_count":3,"bulk_processing":true} 
+[2026-01-06 18:43:03] production.DEBUG: BatchSendSms - Inserted message_logs chunk with Redis lock {"chunk_size":3} 
+[2026-01-06 18:43:03] production.INFO: BatchSendSms - Created message_logs entries {"log_count":3,"bulk_processing":true} 
+[2026-01-06 18:43:03] production.INFO: BatchSendSms: Completed batch processing. Success: 3, Errors: 0  
+[2026-01-06 18:43:03] production.INFO: BatchSendSms - Checking campaign completion {"campaign_count":1,"campaign_ids":[297]} 
+[2026-01-06 18:43:03] production.INFO: ✅ Campaign auto-completed (BatchSendSms - all messages sent) {"campaign_id":297,"batch_message_count":3} 
+[2026-01-06 18:43:03] production.INFO: Infobip webhook validation passed {"ip":"172.20.0.1","user_agent":"java/socket","content_type":"application/json; charset=utf-8","results_count":1} 
+[2026-01-06 18:43:05] production.INFO: Tracking message cost {"message_id":550651,"cost":0.009,"currency":"USD","type":"MMS"} 
+[2026-01-06 18:43:05] production.INFO: Message cost tracked successfully {"message_id":550651,"cost":0.009} 
+[2026-01-06 18:43:07] production.INFO: Infobip webhook validation passed {"ip":"172.20.0.1","user_agent":"java/socket","content_type":"application/json; charset=utf-8","results_count":1} 
+[2026-01-06 18:43:08] production.INFO: Tracking message cost {"message_id":550652,"cost":0.019,"currency":"USD","type":"MMS"} 
+[2026-01-06 18:43:08] production.INFO: Message cost tracked successfully {"message_id":550652,"cost":0.019} 
+[2026-01-06 18:43:09] production.INFO: Infobip webhook validation passed {"ip":"172.20.0.1","user_agent":"java/socket","content_type":"application/json; charset=utf-8","results_count":1} 
+[2026-01-06 18:43:09] production.INFO: Tracking message cost {"message_id":550650,"cost":0.0155,"currency":"USD","type":"MMS"} 
+[2026-01-06 18:43:09] production.INFO: Message cost tracked successfully {"message_id":550650,"cost":0.0155} 
+[2026-01-06 18:43:22] production.INFO: Infobip SMS Inbound Message Received {"payload":{"results":[{"event":"MO","sender":"18176662444","destination":"12544335178","channel":"SMS","receivedAt":"2026-01-07T00:43:22.000+0000","messageId":"4839096933824192960","pairedMessageId":null,"callbackData":null,"messageCount":1,"content":[{"type":"TEXT","text":"Yes","cleanText":"Yes","keyword":null}],"metadata":[]}]},"headers":{"x-forwarded-proto":["https"],"x-forwarded-host":["text.blueroots.io"],"x-forwarded-for":["193.105.74.58"],"cookie":["user_locale=eyJpdiI6IjZ1bjcxUDBhc3VFQktlSWlrWk9EZlE9PSIsInZhbHVlIjoiNCtHTFZFUGIvK2w2RlZlZnBHR3FpNFhzNTZWT2tTSXdxcFVqbzBkL2UwUnVyKzdGdlVXYjVnUC9sejQxdGY1WSIsIm1hYyI6IjBlNWQzMTFlMDI0NGNhZDcyYTgwYTk2ZTYzNGEyMDkzN2I0ZGNmZTlhOWMzMWY0ZjA5NzU2Nzc3ZWM0ZTU5ZGUiLCJ0YWciOiIifQ%3D%3D"],"content-type":["application/json; charset=utf-8"],"connection":["keep-alive"],"cf-warp-tag-id":["dd6d2c0c-3bd5-4d1c-a4a8-ad4f347d58e4"],"cf-visitor":["{\"scheme\":\"https\"}"],"cf-ray":["9b9f6ba6e900974d-FRA"],"cf-ipcountry":["DE"],"cf-connecting-ip":["193.105.74.58"],"cdn-loop":["cloudflare; loops=1"],"accept-encoding":["gzip, br"],"accept":["*/*"],"content-length":["412"],"user-agent":["java/socket"],"host":["text.blueroots.io"]}} 
+[2026-01-06 18:43:22] production.INFO: Infobip webhook validation passed {"ip":"172.20.0.1","user_agent":"java/socket","content_type":"application/json; charset=utf-8","results_count":1} 
+[2026-01-06 18:43:22] production.INFO: Processing inbound SMS message {"message_count":1,"payload_sample":{"from":"18176662444","to":"12544335178","text_preview":"Yes"}} 
+[2026-01-06 18:43:22] production.INFO: Processing SMS message {"from":"18176662444","to":"12544335178","message_id":"4839096933824192960","keyword":null,"text_length":3} 
+[2026-01-06 18:43:22] production.INFO: Contact updated/created for inbound message {"customer_id":7,"phone_number":"18176662444"} 
+[2026-01-06 18:43:22] production.INFO: Processing auto-reply rules {"customer_id":7,"from":"18176662444","to":"12544335178","keyword":null,"message_type":"SMS","text_preview":"Yes"} 
+[2026-01-06 18:43:22] production.INFO: Retrieved auto-reply rules {"customer_id":7,"rules_count":1,"rules":{"Illuminate\\Support\\Collection":[{"id":13,"name":"Stop","keywords":"STOP, Stop, stop, Remove me"}]}} 
+[2026-01-06 18:43:22] production.INFO: Checking auto-reply rule {"rule_id":13,"rule_name":"Stop","keywords":"STOP, Stop, stop, Remove me","message_text":"Yes","from_number":"18176662444"} 
+[2026-01-06 18:43:22] production.INFO: Testing keywords for match {"rule_id":13,"keywords":["STOP","Stop","stop","Remove me"],"message_text":"Yes"} 
+[2026-01-06 18:43:22] production.INFO: Keyword match test {"rule_id":13,"trigger_keyword":"STOP","message_text":"Yes","match_result":false} 
+[2026-01-06 18:43:22] production.INFO: Keyword match test {"rule_id":13,"trigger_keyword":"Stop","message_text":"Yes","match_result":false} 
+[2026-01-06 18:43:22] production.INFO: Keyword match test {"rule_id":13,"trigger_keyword":"stop","message_text":"Yes","match_result":false} 
+[2026-01-06 18:43:22] production.INFO: Keyword match test {"rule_id":13,"trigger_keyword":"Remove me","message_text":"Yes","match_result":false} 
+[2026-01-06 18:43:22] production.INFO: No keyword match found for rule {"rule_id":13} 
+[2026-01-06 18:43:22] production.INFO: SMS message processed successfully {"inbound_message_id":16496,"customer_id":7,"from":"18176662444"} 
+[2026-01-06 18:43:22] production.INFO: Inbound SMS processing completed {"processed":1,"errors":0} 
+[2026-01-06 18:43:30] production.INFO: Infobip SMS Inbound Message Received {"payload":{"results":[{"event":"MO","sender":"14696856650","destination":"14692178119","channel":"SMS","receivedAt":"2026-01-07T00:35:10.444+0000","messageId":"5637747492675922203","pairedMessageId":null,"callbackData":null,"messageCount":1,"content":[{"type":"TEXT","text":"STOP","cleanText":"STOP","keyword":null}],"metadata":[]}]},"headers":{"x-forwarded-proto":["https"],"x-forwarded-host":["text.blueroots.io"],"x-forwarded-for":["193.105.74.58"],"content-type":["application/json; charset=utf-8"],"connection":["keep-alive"],"cf-warp-tag-id":["dd6d2c0c-3bd5-4d1c-a4a8-ad4f347d58e4"],"cf-visitor":["{\"scheme\":\"https\"}"],"cf-ray":["9b9f6bd87f0cdc50-FRA"],"cf-ipcountry":["DE"],"cf-connecting-ip":["193.105.74.58"],"cdn-loop":["cloudflare; loops=1"],"accept-encoding":["gzip, br"],"accept":["*/*"],"content-length":["415"],"user-agent":["java/socket"],"host":["text.blueroots.io"]}} 
+[2026-01-06 18:43:30] production.INFO: Infobip webhook validation passed {"ip":"172.20.0.1","user_agent":"java/socket","content_type":"application/json; charset=utf-8","results_count":1} 
+[2026-01-06 18:43:30] production.INFO: Processing inbound SMS message {"message_count":1,"payload_sample":{"from":"14696856650","to":"14692178119","text_preview":"STOP"}} 
+[2026-01-06 18:43:30] production.INFO: Processing SMS message {"from":"14696856650","to":"14692178119","message_id":"5637747492675922203","keyword":null,"text_length":4} 
+[2026-01-06 18:43:30] production.INFO: Contact updated/created for inbound message {"customer_id":13,"phone_number":"14696856650"} 
+[2026-01-06 18:43:30] production.INFO: Processing auto-reply rules {"customer_id":13,"from":"14696856650","to":"14692178119","keyword":null,"message_type":"SMS","text_preview":"STOP"} 
+[2026-01-06 18:43:30] production.INFO: Retrieved auto-reply rules {"customer_id":13,"rules_count":0,"rules":{"Illuminate\\Support\\Collection":[]}} 
+[2026-01-06 18:43:30] production.INFO: SMS message processed successfully {"inbound_message_id":16497,"customer_id":13,"from":"14696856650"} 
+[2026-01-06 18:43:30] production.INFO: Inbound SMS processing completed {"processed":1,"errors":0} 
+[2026-01-06 18:44:45] production.INFO: CheckDuplicates called {"method":"POST","has_file":true,"has_mapping":true,"all_params":["_token","csv_mapping","exclude_opt_out","import_xls"]} 
+[2026-01-06 18:44:45] production.INFO: File details {"name":"sandeep-new.xlsx","size":977230,"mime":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"} 
+[2026-01-06 18:44:45] production.INFO: Starting Excel::toArray()  
+[2026-01-06 18:44:49] production.INFO: Excel::toArray() completed {"sheets":3} 
+[2026-01-06 18:44:49] production.INFO: Excel file parsed successfully {"rows":16171} 
+[2026-01-06 18:44:49] production.INFO: CSV mapping received in checkDuplicates {"mapping":{"Voter File VANID":"unique_id","  FirstName":"first_name"," LastName":"last_name"," Phone":"number"}} 
+[2026-01-06 18:44:49] production.INFO: CSV headers extracted {"headers":["Voter File VANID","FirstName","MiddleName","LastName","Suffix","Phone","Type","Preferred"],"total_columns":8} 
+[2026-01-06 18:44:49] production.INFO: CheckDuplicates returning result {"valid_count":0,"duplicate_count":0,"invalid_count":0} 
+[2026-01-06 18:48:08] production.INFO: CheckDuplicates called {"method":"POST","has_file":true,"has_mapping":true,"all_params":["_token","csv_mapping","exclude_opt_out","import_xls"]} 
+[2026-01-06 18:48:08] production.INFO: File details {"name":"sandeep-new.xlsx","size":977230,"mime":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"} 
+[2026-01-06 18:48:08] production.INFO: Starting Excel::toArray()  
+[2026-01-06 18:48:11] production.INFO: Excel::toArray() completed {"sheets":3} 
+[2026-01-06 18:48:11] production.INFO: Excel file parsed successfully {"rows":16171} 
+[2026-01-06 18:48:11] production.INFO: CSV mapping received in checkDuplicates {"mapping":{"Voter File VANID":"unique_id","  FirstName":"first_name"," LastName":"last_name"," Phone":"number"}} 
+[2026-01-06 18:48:11] production.INFO: CSV headers extracted {"headers":["Voter File VANID","FirstName","MiddleName","LastName","Suffix","Phone","Type","Preferred"],"total_columns":8} 
+[2026-01-06 18:48:11] production.INFO: CheckDuplicates returning result {"valid_count":0,"duplicate_count":0,"invalid_count":0} 
+[2026-01-06 18:48:29] production.INFO: CheckDuplicates called {"method":"POST","has_file":true,"has_mapping":true,"all_params":["_token","csv_mapping","exclude_opt_out","import_xls"]} 
+[2026-01-06 18:48:29] production.INFO: File details {"name":"import1.xlsx","size":9965,"mime":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"} 
+[2026-01-06 18:48:29] production.INFO: Starting Excel::toArray()  
+[2026-01-06 18:48:29] production.INFO: Excel::toArray() completed {"sheets":3} 
+[2026-01-06 18:48:29] production.INFO: Excel file parsed successfully {"rows":6} 
+[2026-01-06 18:48:29] production.INFO: CSV mapping received in checkDuplicates {"mapping":{"number":"number","First_name":"first_name","Last_name":"last_name"}} 
+[2026-01-06 18:48:29] production.INFO: CSV headers extracted {"headers":["number","First_name","Last_name"],"total_columns":3} 
+[2026-01-06 18:48:29] production.INFO: CheckDuplicates returning result {"valid_count":3,"duplicate_count":0,"invalid_count":0} 
+[2026-01-06 18:48:48] production.INFO: CheckDuplicates called {"method":"POST","has_file":true,"has_mapping":true,"all_params":["_token","csv_mapping","exclude_opt_out","import_xls"]} 
+[2026-01-06 18:48:48] production.INFO: File details {"name":"sandeep-new.xlsx","size":977230,"mime":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"} 
+[2026-01-06 18:48:48] production.INFO: Starting Excel::toArray()  
+[2026-01-06 18:48:52] production.INFO: Excel::toArray() completed {"sheets":3} 
+[2026-01-06 18:48:52] production.INFO: Excel file parsed successfully {"rows":16171} 
+[2026-01-06 18:48:52] production.INFO: CSV mapping received in checkDuplicates {"mapping":{"Voter File VANID":"unique_id","  FirstName":"first_name"," LastName":"last_name"," Phone":"number"}} 
+[2026-01-06 18:48:52] production.INFO: CSV headers extracted {"headers":["Voter File VANID","FirstName","MiddleName","LastName","Suffix","Phone","Type","Preferred"],"total_columns":8} 
+[2026-01-06 18:48:52] production.INFO: CheckDuplicates returning result {"valid_count":0,"duplicate_count":0,"invalid_count":0} 
+[2026-01-06 18:49:27] production.INFO: CheckDuplicates called {"method":"POST","has_file":true,"has_mapping":true,"all_params":["_token","csv_mapping","exclude_opt_out","import_xls"]} 
+[2026-01-06 18:49:27] production.INFO: File details {"name":"import1.xlsx","size":9965,"mime":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"} 
+[2026-01-06 18:49:27] production.INFO: Starting Excel::toArray()  
+[2026-01-06 18:49:27] production.INFO: Excel::toArray() completed {"sheets":3} 
+[2026-01-06 18:49:27] production.INFO: Excel file parsed successfully {"rows":6} 
+[2026-01-06 18:49:27] production.INFO: CSV mapping received in checkDuplicates {"mapping":{"number":"number","First_name":"first_name","Last_name":"last_name"}} 
+[2026-01-06 18:49:27] production.INFO: CSV headers extracted {"headers":["number","First_name","Last_name"],"total_columns":3} 
+[2026-01-06 18:49:27] production.INFO: CheckDuplicates returning result {"valid_count":3,"duplicate_count":0,"invalid_count":0} 
+[2026-01-06 18:49:41] production.INFO: CheckDuplicates called {"method":"POST","has_file":true,"has_mapping":true,"all_params":["_token","csv_mapping","exclude_opt_out","import_xls"]} 
+[2026-01-06 18:49:41] production.INFO: File details {"name":"sandeep-new.xlsx","size":977230,"mime":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"} 
+[2026-01-06 18:49:41] production.INFO: Starting Excel::toArray()  
+[2026-01-06 18:49:45] production.INFO: Excel::toArray() completed {"sheets":3} 
+[2026-01-06 18:49:45] production.INFO: Excel file parsed successfully {"rows":16171} 
+[2026-01-06 18:49:45] production.INFO: CSV mapping received in checkDuplicates {"mapping":{"Voter File VANID":"unique_id","  FirstName":"first_name"," LastName":"last_name"," Phone":"number"}} 
+[2026-01-06 18:49:45] production.INFO: CSV headers extracted {"headers":["Voter File VANID","FirstName","MiddleName","LastName","Suffix","Phone","Type","Preferred"],"total_columns":8} 
+[2026-01-06 18:49:45] production.INFO: CheckDuplicates returning result {"valid_count":0,"duplicate_count":0,"invalid_count":0} 
+[2026-01-06 18:53:16] production.INFO: CheckDuplicates called {"method":"POST","has_file":true,"has_mapping":true,"all_params":["_token","csv_mapping","exclude_opt_out","import_xls"]} 
+[2026-01-06 18:53:16] production.INFO: File details {"name":"import1.xlsx","size":9965,"mime":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"} 
+[2026-01-06 18:53:16] production.INFO: Starting Excel::toArray()  
+[2026-01-06 18:53:16] production.INFO: Excel::toArray() completed {"sheets":3} 
+[2026-01-06 18:53:16] production.INFO: Excel file parsed successfully {"rows":6} 
+[2026-01-06 18:53:16] production.INFO: CSV mapping received in checkDuplicates {"mapping":{"number":"number","First_name":"first_name","Last_name":"last_name"}} 
+[2026-01-06 18:53:16] production.INFO: CSV headers extracted {"headers":["number","First_name","Last_name"],"total_columns":3} 
+[2026-01-06 18:53:16] production.INFO: CheckDuplicates returning result {"valid_count":3,"duplicate_count":0,"invalid_count":0} 
+[2026-01-06 18:53:41] production.INFO: CheckDuplicates called {"method":"POST","has_file":true,"has_mapping":true,"all_params":["_token","csv_mapping","exclude_opt_out","import_xls"]} 
+[2026-01-06 18:53:41] production.INFO: File details {"name":"import1.xlsx","size":9965,"mime":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"} 
+[2026-01-06 18:53:41] production.INFO: Starting Excel::toArray()  
+[2026-01-06 18:53:41] production.INFO: Excel::toArray() completed {"sheets":3} 
+[2026-01-06 18:53:41] production.INFO: Excel file parsed successfully {"rows":6} 
+[2026-01-06 18:53:41] production.INFO: CSV mapping received in checkDuplicates {"mapping":{"number":"number","First_name":"first_name","Last_name":"last_name"}} 
+[2026-01-06 18:53:41] production.INFO: CSV headers extracted {"headers":["number","First_name","Last_name"],"total_columns":3} 
+[2026-01-06 18:53:41] production.INFO: CheckDuplicates returning result {"valid_count":3,"duplicate_count":0,"invalid_count":0} 
+[2026-01-06 18:54:00] production.INFO: CheckDuplicates called {"method":"POST","has_file":true,"has_mapping":true,"all_params":["_token","csv_mapping","exclude_opt_out","import_xls"]} 
+[2026-01-06 18:54:00] production.INFO: File details {"name":"sandeep-new.xlsx","size":977230,"mime":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"} 
+[2026-01-06 18:54:00] production.INFO: Starting Excel::toArray()  
+[2026-01-06 18:54:04] production.INFO: Excel::toArray() completed {"sheets":3} 
+[2026-01-06 18:54:04] production.INFO: Excel file parsed successfully {"rows":16171} 
+[2026-01-06 18:54:04] production.INFO: CSV mapping received in checkDuplicates {"mapping":{"Voter File VANID":"unique_id","  FirstName":"first_name"," LastName":"last_name"," Phone":"number"}} 
+[2026-01-06 18:54:04] production.INFO: CSV headers extracted {"headers":["Voter File VANID","FirstName","MiddleName","LastName","Suffix","Phone","Type","Preferred"],"total_columns":8} 
+[2026-01-06 18:54:04] production.INFO: CheckDuplicates returning result {"valid_count":0,"duplicate_count":0,"invalid_count":0} 
+[2026-01-06 18:55:36] production.INFO: CheckDuplicates called {"method":"POST","has_file":true,"has_mapping":true,"all_params":["_token","csv_mapping","exclude_opt_out","import_xls"]} 
+[2026-01-06 18:55:36] production.INFO: File details {"name":"sandeep-new.xlsx","size":977230,"mime":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"} 
+[2026-01-06 18:55:36] production.INFO: Starting Excel::toArray()  
+[2026-01-06 18:55:40] production.INFO: Excel::toArray() completed {"sheets":3} 
+[2026-01-06 18:55:40] production.INFO: Excel file parsed successfully {"rows":16171} 
+[2026-01-06 18:55:40] production.INFO: CSV mapping received in checkDuplicates {"mapping":{"Voter File VANID":"unique_id","  FirstName":"first_name"," LastName":"last_name"," Phone":"number"}} 
+[2026-01-06 18:55:40] production.INFO: CSV headers extracted {"headers":["Voter File VANID","FirstName","MiddleName","LastName","Suffix","Phone","Type","Preferred"],"total_columns":8} 
+[2026-01-06 18:55:40] production.INFO: CheckDuplicates returning result {"valid_count":0,"duplicate_count":0,"invalid_count":0} 
+[2026-01-06 18:55:55] production.INFO: CheckDuplicates called {"method":"POST","has_file":true,"has_mapping":true,"all_params":["_token","csv_mapping","exclude_opt_out","import_xls"]} 
+[2026-01-06 18:55:55] production.INFO: File details {"name":"sandeep-new.xlsx","size":977230,"mime":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"} 
+[2026-01-06 18:55:55] production.INFO: Starting Excel::toArray()  
+[2026-01-06 18:55:58] production.INFO: Excel::toArray() completed {"sheets":3} 
+[2026-01-06 18:55:58] production.INFO: Excel file parsed successfully {"rows":16171} 
+[2026-01-06 18:55:58] production.INFO: CSV mapping received in checkDuplicates {"mapping":{"Voter File VANID":"unique_id","  FirstName":"first_name"," LastName":"last_name"," Phone":"number"}} 
+[2026-01-06 18:55:58] production.INFO: CSV headers extracted {"headers":["Voter File VANID","FirstName","MiddleName","LastName","Suffix","Phone","Type","Preferred"],"total_columns":8} 
+[2026-01-06 18:55:58] production.INFO: CheckDuplicates returning result {"valid_count":0,"duplicate_count":0,"invalid_count":0} 
+[2026-01-06 18:57:44] production.INFO: CheckDuplicates called {"method":"POST","has_file":true,"has_mapping":true,"all_params":["_token","csv_mapping","exclude_opt_out","import_xls"]} 
+[2026-01-06 18:57:44] production.INFO: File details {"name":"sandeep-new.xlsx","size":977230,"mime":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"} 
+[2026-01-06 18:57:44] production.INFO: Starting Excel::toArray()  
+[2026-01-06 18:57:48] production.INFO: Excel::toArray() completed {"sheets":3} 
+[2026-01-06 18:57:48] production.INFO: Excel file parsed successfully {"rows":16171} 
+[2026-01-06 18:57:48] production.INFO: CSV mapping received in checkDuplicates {"mapping":{"Voter File VANID":"unique_id","  FirstName":"first_name"," LastName":"last_name"," Phone":"number"}} 
+[2026-01-06 18:57:48] production.INFO: CSV headers extracted {"headers":["Voter File VANID","FirstName","MiddleName","LastName","Suffix","Phone","Type","Preferred"],"total_columns":8} 
+[2026-01-06 18:57:53] production.INFO: CheckDuplicates returning result {"valid_count":14053,"duplicate_count":2117,"invalid_count":0} 
+[2026-01-06 19:00:18] production.WARNING: HTTP 404 Client Error {"url":"https://text.blueroots.io/customer/login","method":"GET","status_code":404,"user_id":null,"user_agent":"curl/8.5.0","ip_address":"172.20.0.1","request_data":[],"timestamp":"2026-01-07T01:00:18.605806Z"} 
+[2026-01-06 19:00:39] production.WARNING: HTTP 404 Client Error {"url":"https://text.blueroots.io/customer/login","method":"GET","status_code":404,"user_id":null,"user_agent":"curl/8.5.0","ip_address":"172.20.0.1","request_data":[],"timestamp":"2026-01-07T01:00:39.079955Z"} 

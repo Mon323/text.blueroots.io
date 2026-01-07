@@ -1,0 +1,4 @@
+Customer Phone,First,Last,Email Address,Business Name,Street Address,Town,State Code,Postal Code,Notes
+5551234567,John,Doe,john@example.com,ACME Corp,123 Main St,Dallas,TX,75201,VIP customer
+5559876543,Jane,Smith,jane@example.com,Tech Inc,456 Oak Ave,Austin,TX,78701,New customer
+5555551234,Bob,Johnson,bob@example.com,Services LLC,789 Pine St,Houston,TX,77001,Regular customer

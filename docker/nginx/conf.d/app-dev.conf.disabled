@@ -1,0 +1,39 @@
+server {
+    listen 80;
+    server_name localhost;
+    root /var/www/public;
+    index index.php index.html index.htm;
+    client_max_body_size 50M;
+
+    # Development headers
+    add_header X-Environment "development" always;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        fastcgi_pass app-dev:9000;
+        fastcgi_index index.php;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        include fastcgi_params;
+        fastcgi_param HTTPS off;
+    }
+
+    location ~ /\.ht {
+        deny all;
+    }
+
+    # Add health check endpoint
+    location /health {
+        access_log off;
+        return 200 "healthy dev\n";
+        add_header Content-Type text/plain;
+    }
+
+    # Handle static files with shorter cache for development
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg)$ {
+        expires 1h;
+        add_header Cache-Control "public";
+    }
+}

@@ -1,0 +1,102 @@
+{
+  "_CsvMappingDialog-CPH6NaJx.js": {
+    "file": "assets/CsvMappingDialog-CPH6NaJx.js",
+    "name": "CsvMappingDialog",
+    "imports": [
+      "_badge-BdsAzqYT.js",
+      "_index-DvRulr37.js",
+      "_file-text-EePcheCN.js"
+    ]
+  },
+  "_badge-BdsAzqYT.js": {
+    "file": "assets/badge-BdsAzqYT.js",
+    "name": "badge"
+  },
+  "_file-text-EePcheCN.js": {
+    "file": "assets/file-text-EePcheCN.js",
+    "name": "file-text",
+    "imports": [
+      "_badge-BdsAzqYT.js"
+    ]
+  },
+  "_index-DvRulr37.js": {
+    "file": "assets/index-DvRulr37.js",
+    "name": "index",
+    "imports": [
+      "_badge-BdsAzqYT.js"
+    ]
+  },
+  "_input-DNtetBdF.js": {
+    "file": "assets/input-DNtetBdF.js",
+    "name": "input",
+    "imports": [
+      "_badge-BdsAzqYT.js"
+    ]
+  },
+  "_upload-WyEjyESV.js": {
+    "file": "assets/upload-WyEjyESV.js",
+    "name": "upload",
+    "imports": [
+      "_badge-BdsAzqYT.js"
+    ]
+  },
+  "resources/css/campaign-wizard.css": {
+    "file": "assets/campaign-wizard-css-DfPqzMgG.css",
+    "src": "resources/css/campaign-wizard.css",
+    "isEntry": true,
+    "names": [
+      "campaign-wizard-css.css"
+    ]
+  },
+  "resources/js/campaign-wizard.tsx": {
+    "file": "assets/campaign-wizard-9xCiu1Z0.js",
+    "name": "campaign-wizard",
+    "src": "resources/js/campaign-wizard.tsx",
+    "isEntry": true,
+    "imports": [
+      "_badge-BdsAzqYT.js",
+      "_input-DNtetBdF.js",
+      "_index-DvRulr37.js",
+      "_upload-WyEjyESV.js"
+    ],
+    "css": [
+      "assets/campaign-wizard-C-DnBB2m.css"
+    ]
+  },
+  "resources/js/chat-app.tsx": {
+    "file": "assets/chat-app-CB7pqJi2.js",
+    "name": "chat-app",
+    "src": "resources/js/chat-app.tsx",
+    "isEntry": true,
+    "imports": [
+      "_badge-BdsAzqYT.js",
+      "_input-DNtetBdF.js",
+      "_file-text-EePcheCN.js"
+    ]
+  },
+  "resources/js/groups-create-enhanced.tsx": {
+    "file": "assets/groups-create-enhanced-bY8c96c7.js",
+    "name": "groups-create-enhanced",
+    "src": "resources/js/groups-create-enhanced.tsx",
+    "isEntry": true,
+    "imports": [
+      "_badge-BdsAzqYT.js",
+      "_CsvMappingDialog-CPH6NaJx.js",
+      "_index-DvRulr37.js",
+      "_file-text-EePcheCN.js"
+    ]
+  },
+  "resources/js/groups-create.tsx": {
+    "file": "assets/groups-create-K1GVOQYc.js",
+    "name": "groups-create",
+    "src": "resources/js/groups-create.tsx",
+    "isEntry": true,
+    "imports": [
+      "_badge-BdsAzqYT.js",
+      "_CsvMappingDialog-CPH6NaJx.js",
+      "_upload-WyEjyESV.js",
+      "_file-text-EePcheCN.js",
+      "_index-DvRulr37.js"
+    ]
+  }
+}
