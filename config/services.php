@@ -34,4 +34,13 @@ return [
         'webhook_secret' => env('INFOBIP_WEBHOOK_SECRET'),
     ],
 
+    'cloudconvert' => [
+        'api_key' => env('CLOUDCONVERT_API_KEY'),
+        'sandbox' => env('CLOUDCONVERT_SANDBOX', false),
+    ],
+
+    'pandas' => [
+        'url' => env('PANDAS_SERVICE_URL', 'http://pandas-microservice:8001'),
+    ],
+
 ];

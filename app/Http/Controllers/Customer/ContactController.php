@@ -16,6 +16,7 @@ use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithCustomCsvSettings;
 use Maatwebsite\Excel\Facades\Excel;
+use App\Services\SmartImportService;
 
 class ContactController extends Controller
 {
@@ -458,6 +459,159 @@ class ContactController extends Controller
                 'message' => 'An error occurred while deleting all contacts: ' . $e->getMessage()
             ]);
         }
+    }
+
+    /**
+     * Smart Import: Analyze uploaded file
+     * Supports 200+ formats via CloudConvert + Pandas fuzzy matching
+     */
+    public function smartImportAnalyze(Request $request)
+    {
+        try {
+            $request->validate([
+                'file' => 'required|file|max:51200' // 50MB max
+            ]);
+
+            $smartImport = new SmartImportService();
+
+            // Analyze only (no import yet)
+            $result = $smartImport->analyzeOnly($request->file('file'));
+
+            if (!$result['success']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $result['error']
+                ], 400);
+            }
+
+            // Return analysis for user review
+            return response()->json([
+                'success' => true,
+                'data' => $result['data'],
+                'message' => 'File analyzed successfully. Please review column mappings.'
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Analysis failed: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Smart Import: Import contacts with column mapping
+     */
+    public function smartImportExecute(Request $request)
+    {
+        try {
+            $request->validate([
+                'file' => 'required|file|max:51200', // 50MB max
+                'phone_column' => 'required|string',
+                'first_name_column' => 'nullable|string',
+                'last_name_column' => 'nullable|string',
+                'full_name_column' => 'nullable|string',
+                'email_column' => 'nullable|string',
+                'group_id' => 'nullable|exists:groups,id'
+            ]);
+
+            $smartImport = new SmartImportService();
+
+            // Execute full import pipeline
+            $result = $smartImport->import($request->file('file'), [
+                'phone_column' => $request->phone_column,
+                'first_name_column' => $request->first_name_column,
+                'last_name_column' => $request->last_name_column,
+                'full_name_column' => $request->full_name_column,
+                'email_column' => $request->email_column,
+            ]);
+
+            if (!$result['success']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $result['error'],
+                    'stage' => $result['stage'] ?? 'unknown'
+                ], 400);
+            }
+
+            // Import contacts into database
+            $importedCount = 0;
+            $skippedCount = 0;
+            $groupId = $request->group_id;
+            $customer = auth('customer')->user();
+
+            foreach ($result['data']['contacts'] as $contactData) {
+                try {
+                    // Create or update contact
+                    $contact = Contact::updateOrCreate(
+                        [
+                            'customer_id' => $customer->id,
+                            'number' => $contactData['phone_number']
+                        ],
+                        [
+                            'first_name' => $contactData['first_name'],
+                            'last_name' => $contactData['last_name'],
+                            'email' => $contactData['email'],
+                            // Store custom fields in note for now
+                            'note' => !empty($contactData['custom_fields'])
+                                ? json_encode($contactData['custom_fields'])
+                                : null
+                        ]
+                    );
+
+                    // Add to group if specified
+                    if ($groupId) {
+                        ContactGroup::updateOrCreate([
+                            'contact_id' => $contact->id,
+                            'group_id' => $groupId
+                        ]);
+                    }
+
+                    $importedCount++;
+
+                } catch (\Exception $e) {
+                    $skippedCount++;
+                    \Log::warning('Smart Import: Failed to import contact', [
+                        'phone' => $contactData['phone_number'],
+                        'error' => $e->getMessage()
+                    ]);
+                }
+            }
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'imported' => $importedCount,
+                    'skipped' => $skippedCount,
+                    'total_processed' => $result['data']['total_processed'],
+                    'original_format' => $result['original_format']
+                ],
+                'message' => "Successfully imported {$importedCount} contacts"
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Import failed: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Check if smart import services are available
+     */
+    public function smartImportStatus()
+    {
+        $smartImport = new SmartImportService();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'pandas_service_healthy' => $smartImport->isPandasServiceHealthy(),
+                'cloudconvert_configured' => !empty(config('services.cloudconvert.api_key')),
+                'supported_formats' => $smartImport->getSupportedFormats()
+            ]
+        ]);
     }
 
 

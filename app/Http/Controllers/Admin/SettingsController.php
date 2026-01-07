@@ -1106,4 +1106,112 @@ class SettingsController extends Controller
             abort('404');
         }
     }
+
+    /**
+     * Smart Import Settings Page
+     */
+    public function smartImportSettings()
+    {
+        $settings = json_decode(get_settings('smart_import'));
+        $data['cloudconvert_api_key'] = $settings->cloudconvert_api_key ?? '';
+        $data['cloudconvert_sandbox'] = $settings->cloudconvert_sandbox ?? false;
+        $data['pandas_service_url'] = $settings->pandas_service_url ?? 'http://pandas-microservice:8001';
+        $data['smart_import_status'] = $settings->smart_import_status ?? 'inactive';
+
+        return view('admin.settings.smart_import', $data);
+    }
+
+    /**
+     * Update Smart Import Settings
+     */
+    public function updateSmartImportSettings(Request $request)
+    {
+        if (env("APP_DEMO")){
+            return redirect()->back()->withErrors(['msg' => trans('admin.app_demo_message')]);
+        }
+
+        $request->validate([
+            'cloudconvert_api_key' => 'nullable|string',
+            'cloudconvert_sandbox' => 'nullable|in:true,false',
+            'pandas_service_url' => 'nullable|url',
+            'smart_import_status' => 'required|in:active,inactive'
+        ]);
+
+        $dataArray = [
+            'cloudconvert_api_key' => $request->cloudconvert_api_key,
+            'cloudconvert_sandbox' => $request->cloudconvert_sandbox === 'true',
+            'pandas_service_url' => $request->pandas_service_url ?? 'http://pandas-microservice:8001',
+            'smart_import_status' => $request->smart_import_status,
+        ];
+
+        $data = ['name' => 'smart_import'];
+        $setting = auth()->user()->settings()->firstOrNew($data);
+        $setting->value = json_encode($dataArray);
+        $setting->save();
+
+        // Update .env file if needed
+        if ($request->cloudconvert_api_key) {
+            $this->updateEnvVariable('CLOUDCONVERT_API_KEY', $request->cloudconvert_api_key);
+        }
+        if ($request->pandas_service_url) {
+            $this->updateEnvVariable('PANDAS_SERVICE_URL', $request->pandas_service_url);
+        }
+        if ($request->cloudconvert_sandbox) {
+            $this->updateEnvVariable('CLOUDCONVERT_SANDBOX', $request->cloudconvert_sandbox);
+        }
+
+        cache()->flush();
+
+        return redirect()->back()->with('success', 'Smart Import settings updated successfully');
+    }
+
+    /**
+     * Test Smart Import Services
+     */
+    public function testSmartImportServices()
+    {
+        $smartImport = new \App\Services\SmartImportService();
+
+        $pandasHealthy = $smartImport->isPandasServiceHealthy();
+        $cloudconvertConfigured = !empty(config('services.cloudconvert.api_key'));
+
+        return response()->json([
+            'pandas_service' => [
+                'healthy' => $pandasHealthy,
+                'url' => config('services.pandas.url'),
+                'status' => $pandasHealthy ? 'Connected' : 'Not reachable'
+            ],
+            'cloudconvert' => [
+                'configured' => $cloudconvertConfigured,
+                'status' => $cloudconvertConfigured ? 'API Key configured' : 'API Key missing',
+                'sandbox' => config('services.cloudconvert.sandbox') ? 'Enabled' : 'Disabled'
+            ],
+            'supported_formats' => $smartImport->getSupportedFormats()
+        ]);
+    }
+
+    /**
+     * Helper to update .env variables
+     */
+    protected function updateEnvVariable($key, $value)
+    {
+        $path = base_path('.env');
+
+        if (file_exists($path)) {
+            $value = str_replace('"', '\"', $value);
+
+            // Check if key exists
+            if (strpos(file_get_contents($path), $key . '=') !== false) {
+                // Update existing
+                file_put_contents($path, preg_replace(
+                    "/^{$key}=.*/m",
+                    "{$key}=\"{$value}\"",
+                    file_get_contents($path)
+                ));
+            } else {
+                // Append new
+                file_put_contents($path, "\n{$key}=\"{$value}\"\n", FILE_APPEND);
+            }
+        }
+    }
 }

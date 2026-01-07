@@ -175,6 +175,11 @@ Route::group(['as' => 'admin.', 'prefix' => 'admin'], function () {
                 Route::get('/customer/otp/status', 'SettingsController@getOtpStatus')->name('user.otp.status');
                 Route::post('/cache', 'SettingsController@cacheSettings')->name('cache');
 
+                // Smart Import Settings
+                Route::get('/smart-import', 'SettingsController@smartImportSettings')->name('smart.import');
+                Route::post('/smart-import/update', 'SettingsController@updateSmartImportSettings')->name('smart.import.update');
+                Route::get('/smart-import/test', 'SettingsController@testSmartImportServices')->name('smart.import.test');
+
             });
 //            For Database Backup
             Route::get('/db-backup', 'SettingsController@dbBackupList')->name('db.backup');
@@ -453,6 +458,11 @@ Route::group(['as' => 'customer.', 'middleware' => ['auth:customer', 'email.veri
                 Route::get('/import/contacts/create', 'ContactController@import_contacts')->name('import.contacts');
                 Route::post('/import/contacts/show', 'ContactController@import_contacts_show')->name('import.contacts.show');
                 Route::post('/import/contacts/store', 'ContactController@import_contacts_store')->name('import.contacts.store');
+
+                // Smart Import (200+ formats support)
+                Route::post('/smart-import/analyze', 'ContactController@smartImportAnalyze')->name('smart.import.analyze');
+                Route::post('/smart-import/execute', 'ContactController@smartImportExecute')->name('smart.import.execute');
+                Route::get('/smart-import/status', 'ContactController@smartImportStatus')->name('smart.import.status');
             });
             Route::post('/contacts/bulk-delete', 'ContactController@bulkDelete')->name('contacts.bulk.delete');
             Route::post('/contacts/delete-all', 'ContactController@deleteAll')->name('contacts.delete.all');

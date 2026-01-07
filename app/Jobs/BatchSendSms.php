@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 use App\Traits\ValidatesGatewayAuthorization;
+use App\Models\PhoneFlag;
 
 class BatchSendSms implements ShouldQueue
 {
@@ -126,6 +127,53 @@ class BatchSendSms implements ShouldQueue
             'success' => [],
             'errors' => []
         ];
+
+        // REACTIVE PHONE BLOCKING: Filter out blocked numbers before processing
+        $recipientNumbers = $messages->pluck('to')->unique()->toArray();
+        $blockedPhones = PhoneFlag::whereIn('phone_number', $recipientNumbers)
+            ->where('is_blocked', true)
+            ->pluck('phone_number', 'phone_number')
+            ->toArray();
+
+        if (!empty($blockedPhones)) {
+            Log::info('BatchSendSms: Filtering blocked numbers', [
+                'total_messages' => $messages->count(),
+                'blocked_count' => count($blockedPhones),
+                'blocked_numbers' => array_keys($blockedPhones)
+            ]);
+
+            // Mark blocked messages as failed
+            $blockedMessages = $messages->filter(function ($message) use ($blockedPhones) {
+                return isset($blockedPhones[$message->to]);
+            });
+
+            foreach ($blockedMessages as $blockedMessage) {
+                $phoneFlag = PhoneFlag::where('phone_number', $blockedMessage->to)->first();
+
+                $results['errors'][] = [
+                    'id' => $blockedMessage->id,
+                    'error' => "Blocked: {$phoneFlag->phone_type} - {$phoneFlag->blocked_reason}",
+                    'status' => 'failed'
+                ];
+
+                Log::warning('BatchSendSms: Blocked number filtered', [
+                    'message_id' => $blockedMessage->id,
+                    'to' => $blockedMessage->to,
+                    'phone_type' => $phoneFlag->phone_type,
+                    'blocked_reason' => $phoneFlag->blocked_reason
+                ]);
+            }
+
+            // Remove blocked messages from processing
+            $messages = $messages->reject(function ($message) use ($blockedPhones) {
+                return isset($blockedPhones[$message->to]);
+            });
+
+            Log::info('BatchSendSms: After blocking filter', [
+                'remaining_messages' => $messages->count(),
+                'filtered_out' => $blockedMessages->count()
+            ]);
+        }
 
         // Group messages by gateway for bulk processing
         $groupedMessages = $messages->groupBy('dynamic_gateway_id');

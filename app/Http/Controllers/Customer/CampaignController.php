@@ -1675,26 +1675,28 @@ class CampaignController extends Controller
             DB::beginTransaction();
 
             try {
+                // PERFORMANCE FIX: Filter out running campaigns, collect deletable IDs
+                $deletableIds = [];
                 foreach ($campaigns as $campaign) {
                     // Check if campaign is running or active (optional safety check)
                     if ($campaign->status === 'running' || $campaign->status === 'active') {
                         $errors[] = "Cannot delete running campaign: {$campaign->title}";
                         continue;
                     }
+                    $deletableIds[] = $campaign->id;
+                }
 
-                    // Delete related records
-                    // Delete queue entries
-                    SmsQueue::where('campaign_id', $campaign->id)->delete();
+                // PERFORMANCE FIX: Batch delete with whereIn (4n queries → 4 queries)
+                if (!empty($deletableIds)) {
+                    // Delete all related records in single queries
+                    SmsQueue::whereIn('campaign_id', $deletableIds)->delete();
+                    Message::whereIn('campaign_id', $deletableIds)->delete();
+                    CampaignStaff::whereIn('campaign_id', $deletableIds)->delete();
 
-                    // Delete messages
-                    Message::where('campaign_id', $campaign->id)->delete();
+                    // Delete campaigns themselves
+                    Campaign::whereIn('id', $deletableIds)->delete();
 
-                    // Delete campaign staff assignments
-                    CampaignStaff::where('campaign_id', $campaign->id)->delete();
-
-                    // Delete the campaign itself
-                    $campaign->delete();
-                    $deletedCount++;
+                    $deletedCount = count($deletableIds);
                 }
 
                 DB::commit();

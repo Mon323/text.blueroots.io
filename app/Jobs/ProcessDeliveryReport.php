@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
 use App\Services\CostTracker;
+use App\Services\DeliveryReportAnalyzer;
+use App\Models\PhoneFlag;
 
 class ProcessDeliveryReport implements ShouldQueue
 {
@@ -131,6 +133,9 @@ class ProcessDeliveryReport implements ShouldQueue
                 'status' => $finalStatus
             ]);
         }
+
+        // REACTIVE PHONE INTELLIGENCE: Analyze delivery report for phone type detection
+        $this->analyzePhoneIntelligence($result, $smsQueue->to ?? null);
     }
 
     /**
@@ -206,6 +211,9 @@ class ProcessDeliveryReport implements ShouldQueue
                 'status' => $finalStatus
             ]);
         }
+
+        // REACTIVE PHONE INTELLIGENCE: Analyze delivery report for phone type detection
+        $this->analyzePhoneIntelligence($result, $smsQueue->to ?? null);
     }
 
     /**
@@ -230,6 +238,74 @@ class ProcessDeliveryReport implements ShouldQueue
                 return 'failed';
             default:
                 return 'pending';
+        }
+    }
+
+    /**
+     * Analyze delivery report for phone intelligence (landlines, invalid numbers, etc.)
+     * This reactive approach learns from actual delivery attempts.
+     */
+    protected function analyzePhoneIntelligence($deliveryReport, $phoneNumber)
+    {
+        try {
+            // Wrap single result in 'results' array format expected by analyzer
+            $wrappedReport = [
+                'results' => [$deliveryReport]
+            ];
+
+            $analyzer = new DeliveryReportAnalyzer();
+            $analysis = $analyzer->analyze($wrappedReport);
+
+            // Skip if no phone number or analysis failed
+            if (!$phoneNumber || !$analysis['phone_type']) {
+                return;
+            }
+
+            // Get or create phone flag record
+            $phoneFlag = PhoneFlag::firstOrNew(['phone_number' => $phoneNumber]);
+
+            // Update phone type and statistics
+            $phoneFlag->phone_type = $analysis['phone_type'];
+            $phoneFlag->last_detected_at = now();
+
+            if (!$phoneFlag->exists) {
+                $phoneFlag->first_detected_at = now();
+            }
+
+            // Record the attempt
+            $phoneFlag->recordAttempt(
+                $analysis['success'],
+                $analysis['error_code'],
+                $analysis['error_message']
+            );
+
+            // Block if recommended (landline, invalid, VOIP with permanent error)
+            if ($analysis['should_block']) {
+                $phoneFlag->is_blocked = true;
+                $phoneFlag->blocked_at = now();
+                $phoneFlag->blocked_reason = match ($analysis['phone_type']) {
+                    'LANDLINE' => 'Landline detected via delivery report',
+                    'INVALID' => 'Invalid number detected via delivery report',
+                    'VOIP' => 'VOIP number not supported',
+                    default => 'Failed delivery with permanent error'
+                };
+
+                Log::info('Phone number blocked via reactive intelligence', [
+                    'phone' => $phoneNumber,
+                    'type' => $analysis['phone_type'],
+                    'error_code' => $analysis['error_code'],
+                    'message_id' => $analysis['message_id']
+                ]);
+            }
+
+            $phoneFlag->save();
+
+        } catch (\Exception $e) {
+            // Don't throw - phone intelligence is optional feature, don't fail main job
+            Log::error('Phone intelligence analysis failed', [
+                'phone' => $phoneNumber,
+                'error' => $e->getMessage()
+            ]);
         }
     }
 }

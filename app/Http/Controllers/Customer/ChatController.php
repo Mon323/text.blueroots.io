@@ -467,7 +467,14 @@ class ChatController extends Controller
         }
 
         if ($search) {
-            $contacts = Contact::where('number', 'like', '%' . $search . '%')->orWhere('first_name', 'like', '%' . $search . '%')->orWhere('last_name', 'like', '%' . $search . '%')->pluck('number');
+            // SECURITY FIX: Scope contact search to current customer only
+            $contacts = Contact::where('customer_id', $customer->id)
+                ->where(function($q) use ($search) {
+                    $q->where('number', 'like', '%' . $search . '%')
+                      ->orWhere('first_name', 'like', '%' . $search . '%')
+                      ->orWhere('last_name', 'like', '%' . $search . '%');
+                })
+                ->pluck('number');
             $allNumbers = $allNumbers->whereIn('from', $contacts)->where('type', 'inbox');
         }
 
@@ -504,7 +511,14 @@ class ChatController extends Controller
             }
 
             if ($search) {
-                $contacts = Contact::where('number', 'like', '%' . $search . '%')->orWhere('first_name', 'like', '%' . $search . '%')->orWhere('last_name', 'like', '%' . $search . '%')->pluck('number');
+                // SECURITY FIX: Scope contact search to current customer only
+                $contacts = Contact::where('customer_id', $customer->id)
+                    ->where(function($q) use ($search) {
+                        $q->where('number', 'like', '%' . $search . '%')
+                          ->orWhere('first_name', 'like', '%' . $search . '%')
+                          ->orWhere('last_name', 'like', '%' . $search . '%');
+                    })
+                    ->pluck('number');
                 $countQuery = $countQuery->whereIn('to', $contacts);
             }
 
@@ -639,12 +653,20 @@ class ChatController extends Controller
 
         $generateUnreadMessage=[];
 
+        // PERFORMANCE FIX: Pre-fetch all unread counts in a single query (N+1 fix)
+        // This replaces 100+ individual queries with one grouped query
+        $unreadCounts = $customer->message_logs()
+            ->whereIn('to', $from_numbers)
+            ->where('is_read', 'no')
+            ->selectRaw('`to`, COUNT(*) as count')
+            ->groupBy('to')
+            ->pluck('count', 'to');
 
         $numbersWithPlusArray = [];
         $numbersWithoutPlusArray = [];
         if($request->trash_contacts && $request->trash_contacts=='trash') {
             foreach ($from_numbers as $number) {
-                $totUnread=$customer->message_logs()->where('to', $number)->where('is_read', 'no')->count();
+                $totUnread = $unreadCounts[$number] ?? 0;
                 if (in_array($number, $generateTrashContacts)) {
                     // Fix: Include BOTH 10-digit and 11-digit variations
                     $normalizedNumber = getPhoneNumberWithoutDialCode($number);
@@ -671,7 +693,7 @@ class ChatController extends Controller
             }
         }else{
             foreach ($from_numbers as $number) {
-                $totUnread=$customer->message_logs()->where('to', $number)->where('is_read', 'no')->count();
+                $totUnread = $unreadCounts[$number] ?? 0;
                 if(!in_array($number, $generateTrashContacts)) {
                     // Fix: Include BOTH 10-digit and 11-digit variations
                     $normalizedNumber = getPhoneNumberWithoutDialCode($number);
@@ -751,6 +773,38 @@ class ChatController extends Controller
             $find_created_at[$phoneKey] = $chat->created_at->format('y-m-d h:i:s');
         }
 
+        // PERFORMANCE FIX: Pre-fetch all contacts in one query (N+1 fix for nested loops)
+        // Build all possible number variations for lookup
+        $allNumberVariations = [];
+        foreach ($phoneNumbers as $baseNumber) {
+            $allNumberVariations[] = $baseNumber;
+            $allNumberVariations[] = '1' . $baseNumber;
+            $allNumberVariations[] = '+' . $baseNumber;
+            $allNumberVariations[] = '+1' . $baseNumber;
+        }
+        $allNumberVariations = array_unique($allNumberVariations);
+
+        // Fetch ALL contacts in a single query
+        $allContacts = auth('customer')->user()->contacts()
+            ->whereIn('number', $allNumberVariations)
+            ->orderBy('id', 'desc')
+            ->get(['id','number','first_name','last_name','contact_dial_code']);
+
+        // Build hash map for O(1) lookup: number => contact
+        $contactsByNumber = [];
+        foreach ($allContacts as $contact) {
+            // Store contacts with names with higher priority
+            $hasName = (trim($contact->first_name ?? '') !== '' && trim($contact->first_name ?? '') !== ' ') ||
+                       (trim($contact->last_name ?? '') !== '' && trim($contact->last_name ?? '') !== ' ');
+
+            if (!isset($contactsByNumber[$contact->number]) || ($hasName && !$contactsByNumber[$contact->number]['has_name'])) {
+                $contactsByNumber[$contact->number] = [
+                    'contact' => $contact,
+                    'has_name' => $hasName
+                ];
+            }
+        }
+
         foreach ($phoneNumbers as $baseNumber) {
             $phoneKey = $baseNumber;
 
@@ -764,25 +818,10 @@ class ChatController extends Controller
 
             $bestContact = null;
 
+            // O(1) lookup from hash map instead of O(n) database query
             foreach ($variations as $numberVariation) {
-                $contact = auth('customer')->user()->contacts()
-                    ->where('number', $numberVariation)
-                    ->where(function($query) {
-                        $query->where(function($q) {
-                            $q->whereNotNull('first_name')
-                              ->where('first_name', '!=', '')
-                              ->where('first_name', '!=', ' ');
-                        })->orWhere(function($q) {
-                            $q->whereNotNull('last_name')
-                              ->where('last_name', '!=', '')
-                              ->where('last_name', '!=', ' ');
-                        });
-                    })
-                    ->orderBy('id', 'desc')
-                    ->first(['id','number','first_name','last_name','contact_dial_code']);
-
-                if ($contact) {
-                    $bestContact = $contact;
+                if (isset($contactsByNumber[$numberVariation]) && $contactsByNumber[$numberVariation]['has_name']) {
+                    $bestContact = $contactsByNumber[$numberVariation]['contact'];
                     break; // Found a good one, stop searching
                 }
             }
@@ -798,14 +837,10 @@ class ChatController extends Controller
                 ];
                 $contactIds[] = $bestContact->id;
             } else {
-                // Fallback to any contact for this number
+                // Fallback to any contact for this number (O(1) hash map lookup)
                 foreach ($variations as $numberVariation) {
-                    $fallbackContact = auth('customer')->user()->contacts()
-                        ->where('number', $numberVariation)
-                        ->orderBy('id', 'desc')
-                        ->first(['id','number','first_name','last_name','contact_dial_code']);
-
-                    if ($fallbackContact) {
+                    if (isset($contactsByNumber[$numberVariation])) {
+                        $fallbackContact = $contactsByNumber[$numberVariation]['contact'];
                         $findContact[$phoneKey] = [
                             'label' => '',
                             'number' => getPhoneNumberWithDialCode($fallbackContact->number, $fallbackContact->contact_dial_code),
@@ -881,23 +916,24 @@ class ChatController extends Controller
 
     public function getNewChat(Request $request){
         try {
+            // MEMORY OPTIMIZATION FIX: Use ->count() instead of ->get()
+            // This prevents loading 10,000+ records into memory (O(n) → O(1))
             $timeD = new Carbon($request->time);
-            $time = $timeD->format('y-m-d h:i:s');
-            $totalNew = MessageLog::where('customer_id', auth('customer')->user()->id)->where('type', 'inbox')->where('is_read', 'no')->get();
-            $counter=0;
 
-            foreach ($totalNew as $count){
-                $msgTime=$count->created_at->format('y-m-d h:i:s');
-                $msgTime=strtotime($msgTime);
-                $time=strtotime($time);
+            // Count directly in database instead of loading all records
+            $totalNew = MessageLog::where('customer_id', auth('customer')->user()->id)
+                ->where('type', 'inbox')
+                ->where('is_read', 'no')
+                ->count(); // Changed from ->get() to ->count()
 
-                if ($msgTime > $time){
-                    $counter++;
-                }
-            }
+            // Count messages created after the specified time
+            $newAfterTime = MessageLog::where('customer_id', auth('customer')->user()->id)
+                ->where('type', 'inbox')
+                ->where('is_read', 'no')
+                ->where('created_at', '>', $timeD)
+                ->count();
 
-
-            return response()->json(['status' => 'success', 'data' => count($totalNew)]);
+            return response()->json(['status' => 'success', 'data' => $totalNew, 'new_after_time' => $newAfterTime]);
         } catch (\Exception $ex) {
             return response()->json(['status' => 'failed', 'message'=>$ex->getMessage()]);
         }

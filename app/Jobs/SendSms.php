@@ -19,6 +19,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 use App\SmsProvider\InfobipCustom;
 use App\Traits\ValidatesGatewayAuthorization;
+use App\Models\PhoneFlag;
 
 class SendSms implements ShouldQueue
 {
@@ -74,6 +75,42 @@ class SendSms implements ShouldQueue
                     ]);
                     return; // Message already sent, skip to prevent duplicate
                 }
+            }
+
+            // REACTIVE PHONE BLOCKING: Check if recipient is blocked (landline/invalid/VOIP)
+            if (PhoneFlag::isBlocked($this->to)) {
+                $phoneFlag = PhoneFlag::where('phone_number', $this->to)->first();
+
+                Log::warning('SendSms: Blocked number detected - skipping send', [
+                    'to' => $this->to,
+                    'phone_type' => $phoneFlag->phone_type ?? 'unknown',
+                    'blocked_reason' => $phoneFlag->blocked_reason ?? 'unknown',
+                    'queue_id' => $this->message->id ?? 'unknown'
+                ]);
+
+                // Mark message as failed
+                if ($this->message && isset($this->message->id)) {
+                    \App\Models\SmsQueue::where('id', $this->message->id)->update([
+                        'status' => 'failed',
+                        'updated_at' => now()
+                    ]);
+                }
+
+                // Update or create message log as failed
+                MessageLog::updateOrCreate([
+                    'queue_id' => $this->message->id,
+                    'customer_id' => $this->customer_id,
+                ], [
+                    'to' => $this->to,
+                    'from' => $this->from,
+                    'body' => $this->body,
+                    'message_id' => $this->message->message_id,
+                    'campaign_id' => $this->message->campaign_id,
+                    'type' => $this->sms_type == 'inbox' ? 'inbox' : 'sent',
+                    'status' => 'failed'
+                ]);
+
+                return; // Skip sending to blocked number
             }
 
             $val = [
