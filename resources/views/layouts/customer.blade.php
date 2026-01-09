@@ -1649,7 +1649,7 @@ if (!$auth_user) {
 <body class="hold-transition sidebar-mini">
     @if (auth('customer')->user() && session()->get('customer_session_'.auth('customer')->user()->id))
     <div class="login-section-admin">
-        <div class="admin-login-title">You are logged in as {{auth('customer')->user()->fullname}} <span
+        <div class="admin-login-title">You are logged in as {{auth('customer')->user()->full_name}} <span
                 class="ml-3"><strong>Email:</strong> {{auth('customer')->user()->email}}</span>
             <span><button class="btn btn-primary btn-sm ml-3" data-message="You want to log out form customer"
                     data-action={{route("customer.login.as.admin")}} data-input='{"id":"{{$auth_id}}"}'
@@ -1872,15 +1872,41 @@ if (!$auth_user) {
                     <div class="nexus-user-dropdown">
                         <button class="nexus-user-trigger" type="button">
                             @php
-                                $profilePicture = auth('customer')->user()->profile_picture;
-                                $profilePath = public_path('uploads/' . $profilePicture);
-                                $userName = auth('customer')->user()->full_name;
-                                // Use UI Avatars as fallback if profile picture doesn't exist
-                                $avatarUrl = file_exists($profilePath)
-                                    ? asset('uploads/' . $profilePicture)
-                                    : 'https://ui-avatars.com/api/?name=' . urlencode($userName) . '&background=3b82f6&color=fff&size=128&bold=true';
+                                $customer = auth('customer')->user();
+                                $userName = ($customer->first_name ?? '') . ' ' . ($customer->last_name ?? '');
+                                $userName = trim($userName) ?: 'User';
+                                $profilePicture = $customer->profile_picture;
+
+                                // Get initials for avatar
+                                $nameParts = explode(' ', $userName);
+                                $initials = '';
+                                foreach ($nameParts as $part) {
+                                    if (!empty($part)) {
+                                        $initials .= strtoupper(substr($part, 0, 1));
+                                        if (strlen($initials) >= 2) break;
+                                    }
+                                }
+                                $initials = $initials ?: 'U';
+
+                                // Generate inline SVG avatar as fallback
+                                $svgAvatar = 'data:image/svg+xml;base64,' . base64_encode(
+                                    '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">' .
+                                    '<rect width="128" height="128" fill="#3b82f6"/>' .
+                                    '<text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" font-family="Arial, sans-serif" font-size="48" font-weight="bold" fill="#ffffff">' .
+                                    htmlspecialchars($initials, ENT_XML1, 'UTF-8') .
+                                    '</text></svg>'
+                                );
+
+                                // Check if uploaded picture exists
+                                $avatarUrl = $svgAvatar;
+                                if ($profilePicture) {
+                                    $profilePath = public_path('uploads/' . $profilePicture);
+                                    if (file_exists($profilePath) && is_file($profilePath)) {
+                                        $avatarUrl = asset('uploads/' . $profilePicture);
+                                    }
+                                }
                             @endphp
-                            <img src="{{$avatarUrl}}" class="nexus-user-avatar" alt="{{$userName}}" onerror="this.src='https://ui-avatars.com/api/?name={{urlencode($userName)}}&background=3b82f6&color=fff&size=128&bold=true'" />
+                            <img src="{{$avatarUrl}}" class="nexus-user-avatar" alt="{{$userName}}" onerror="this.onerror=null; this.src='{{$svgAvatar}}';" />
                             <div class="nexus-user-info">
                                 <span class="nexus-user-name">{{$userName}}</span>
                                 <span class="nexus-user-email">{{auth('customer')->user()->email}}</span>
@@ -1889,9 +1915,9 @@ if (!$auth_user) {
                         </button>
                         <div class="nexus-user-menu">
                             <div class="nexus-user-menu-header">
-                                <img src="{{$avatarUrl}}" class="nexus-user-menu-avatar" alt="{{$userName}}" onerror="this.src='https://ui-avatars.com/api/?name={{urlencode($userName)}}&background=3b82f6&color=fff&size=128&bold=true'" />
+                                <img src="{{$avatarUrl}}" class="nexus-user-menu-avatar" alt="{{$userName}}" onerror="this.onerror=null; this.src='{{$svgAvatar}}';" />
                                 <div class="nexus-user-menu-info">
-                                    <h4>{{auth('customer')->user()->full_name}}</h4>
+                                    <h4>{{$userName}}</h4>
                                     <p>{{auth('customer')->user()->email}}</p>
                                     <span class="nexus-member-since">Member since {{date('M Y')}}</span>
                                 </div>

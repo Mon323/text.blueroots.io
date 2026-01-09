@@ -1055,19 +1055,67 @@ class CampaignController extends Controller
 
                         // Use RawCampaignContactsImport to handle files with 20+ columns
                         // This avoids WithHeadingRow issues and uses manual header parsing
-                        Excel::import(new RawCampaignContactsImport($customer, $campaign->id, $importContact->id, $from, $find_gateway_id, $request->template_body, $request->start_date, $request->end_date, $request->start_time, $request->end_time, $request->from_selected_type ?? 'sms', $messageFiles, $csvMapping), $file_url);
+                        try {
+                            Excel::import(new RawCampaignContactsImport($customer, $campaign->id, $importContact->id, $from, $find_gateway_id, $request->template_body, $request->start_date, $request->end_date, $request->start_time, $request->end_time, $request->from_selected_type ?? 'sms', $messageFiles, $csvMapping), $file_url);
 
-                        Log::info('Campaign import dispatched with RawCampaignContactsImport', [
-                            'campaign_id' => $campaign->id,
-                            'file' => $file_url,
-                            'has_csv_mapping' => !empty($csvMapping)
-                        ]);
+                            Log::info('Campaign import dispatched with RawCampaignContactsImport', [
+                                'campaign_id' => $campaign->id,
+                                'file' => $file_url,
+                                'has_csv_mapping' => !empty($csvMapping)
+                            ]);
+                        } catch (\Exception $importEx) {
+                            // Check if this is an OLE file format error
+                            if (strpos($importEx->getMessage(), 'OLE file') !== false ||
+                                strpos($importEx->getMessage(), 'not recognised') !== false) {
+
+                                Log::warning("CampaignController: OLE file error detected, using CloudConvert", [
+                                    'file' => $fileName,
+                                    'error' => $importEx->getMessage()
+                                ]);
+
+                                // Use CloudConvert API to convert to CSV
+                                $cloudConvert = new \App\Services\CloudConvertService();
+                                $inputFormat = pathinfo($fileName, PATHINFO_EXTENSION);
+
+                                $conversionResult = $cloudConvert->convertToCsv($file_url, $inputFormat);
+
+                                if (!$conversionResult['success']) {
+                                    throw new \Exception($conversionResult['error'] ?? 'CloudConvert conversion failed');
+                                }
+
+                                $csvPath = $conversionResult['file_path'];
+
+                                Log::info("CampaignController: CloudConvert conversion successful", [
+                                    'original' => $fileName,
+                                    'csv' => basename($csvPath),
+                                    'format' => $inputFormat
+                                ]);
+
+                                // Retry import with CSV file
+                                Excel::import(new RawCampaignContactsImport($customer, $campaign->id, $importContact->id, $from, $find_gateway_id, $request->template_body, $request->start_date, $request->end_date, $request->start_time, $request->end_time, $request->from_selected_type ?? 'sms', $messageFiles, $csvMapping), $csvPath);
+
+                                // Clean up original file
+                                @unlink($file_url);
+
+                                Log::info('Campaign import completed after CloudConvert conversion', [
+                                    'campaign_id' => $campaign->id,
+                                    'file' => $csvPath
+                                ]);
+                            } else {
+                                // Re-throw other exceptions
+                                throw $importEx;
+                            }
+                        }
                     } catch (\Exception $ex) {
                         DB::rollBack();
+                        Log::error('CampaignController: Import failed', [
+                            'error' => $ex->getMessage(),
+                            'file' => $file_url ?? 'unknown'
+                        ]);
                         if (isset($ex->validator)) {
                             return redirect()->back()->withErrors($ex->validator->errors());
                         } else {
-                            return redirect()->back()->withErrors(['msg' => $ex->getMessage()]);
+                            return redirect()->back()->withErrors(['msg' => 'Error importing file: ' . $ex->getMessage() . '. Please save your file as CSV format and try again.']);
                         }
                     }
 
@@ -1171,15 +1219,15 @@ class CampaignController extends Controller
     {
         $customer = auth('customer')->user();
         $campaign = $customer->campaings()->where('id', $id)->firstOrFail();
-        $data['messageRunningLogs'] = $customer->sms_queues()->where('campaign_id', $campaign->id)->orderBy('schedule_datetime')->where('schedule_completed', 'no')->where('status', 'running')->paginate(20, ['*'], 'running');
+        $data['messageRunningLogs'] = $customer->sms_queues()->where('campaign_id', $campaign->id)->orderBy('schedule_datetime')->whereIn('status', ['pending', 'processing', 'running'])->paginate(20, ['*'], 'running');
         $data['messagePausedLogs'] = $customer->sms_queues()->where('campaign_id', $campaign->id)->orderBy('schedule_datetime')->where('status', 'paused')->paginate(20, ['*'], 'paused');
-        $data['messageFailedLogs'] = $customer->sms_queues()->where('campaign_id', $campaign->id)->orderBy('schedule_datetime')->where('schedule_completed', 'yes')->where('status', 'failed')->paginate(20, ['*'], 'failed');
-        $data['messageDeliveredLogs'] = $customer->sms_queues()->where('campaign_id', $campaign->id)->orderBy('schedule_datetime')->where('status', '!=', 'failed')->where('schedule_completed', 'yes')->whereColumn('created_at', '<', 'updated_at')->whereNull('response_code')->paginate(20, ['*'], 'delivered');
+        $data['messageFailedLogs'] = $customer->sms_queues()->where('campaign_id', $campaign->id)->orderBy('schedule_datetime')->where('status', 'failed')->paginate(20, ['*'], 'failed');
+        $data['messageDeliveredLogs'] = $customer->sms_queues()->where('campaign_id', $campaign->id)->orderBy('schedule_datetime')->whereIn('status', ['sent', 'delivered'])->paginate(20, ['*'], 'delivered');
 
 
         $data['totalSms'] = $customer->sms_queues()->where('campaign_id', $campaign->id)->count();
-        $data['totalDeliveredSms'] = $customer->sms_queues()->where('campaign_id', $campaign->id)->where('status', '!=', 'failed')->where('schedule_completed', 'yes')->whereColumn('created_at', '<', 'updated_at')->count();
-        $data['totalFailedSms'] = $customer->sms_queues()->where('campaign_id', $campaign->id)->where('schedule_completed', 'yes')->where('status', 'failed')->count();
+        $data['totalDeliveredSms'] = $customer->sms_queues()->where('campaign_id', $campaign->id)->whereIn('status', ['sent', 'delivered'])->count();
+        $data['totalFailedSms'] = $customer->sms_queues()->where('campaign_id', $campaign->id)->where('status', 'failed')->count();
 
 
         return view('customer.campaign.statistic', $data);

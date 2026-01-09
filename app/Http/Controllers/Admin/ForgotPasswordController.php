@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Events\SendMail;
 use App\Http\Controllers\Controller;
+use App\Mail\AdminPasswordResetMail;
 use App\Models\Customer;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 class ForgotPasswordController extends Controller
 {
@@ -34,16 +36,9 @@ class ForgotPasswordController extends Controller
         ];
         DB::table('password_reset')->insert($data);
 
-        //TODO::send email here with type like customer or admin
-        //URL: password/reset?customer=1&token=alksjdflasjkdfl&type=customer
-        $emailTemplate = get_email_template('forget_password');
-        if ($emailTemplate) {
-            $route = route('admin.password.reset.confirm',['admin'=>$admin->id,'token'=>$token,'type'=>'admin']);
+        // V2.3: Send password reset email using Mail class
+        Mail::to($admin->email)->send(new AdminPasswordResetMail($admin, $token));
 
-            $regTemp = str_replace('{customer_name}', $admin->name, $emailTemplate->body);
-            $regTemp = str_replace('{reset_url}', "<a href=" . $route . ">" . trans('admin.settings.click_here') . "</a>", $regTemp);
-            SendMail::dispatch($admin->email, $emailTemplate->subject, $regTemp);
-        }
         return redirect()->route('admin.login')->with('success', 'An instruction has been sent to your email');
     }
 

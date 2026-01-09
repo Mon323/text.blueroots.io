@@ -13,9 +13,13 @@ use Illuminate\Support\Str;
 
 class GatewayController extends Controller
 {
-    protected $whiteListFunctions=[
-        'base64_encode'
-    ]; // this will be used to whitelist the execution function on DynamicGateway Store
+    /**
+     * Allowed transformations for gateway configuration values.
+     * Maps transformation names to their handlers.
+     */
+    protected $allowedTransformations = [
+        'base64_encode' => 'transformBase64Encode',
+    ];
 
     public function index()
     {
@@ -395,6 +399,75 @@ class GatewayController extends Controller
 
     }
 
+    /**
+     * Apply a transformation to a value.
+     *
+     * @param string $transformation The transformation name (e.g., 'base64_encode')
+     * @param string $value The value to transform
+     * @return string The transformed value
+     */
+    private function applyTransformation($transformation, $value)
+    {
+        // Validate transformation is allowed
+        if (!isset($this->allowedTransformations[$transformation])) {
+            \Log::warning('Attempted to use unauthorized transformation', [
+                'transformation' => $transformation,
+                'allowed' => array_keys($this->allowedTransformations)
+            ]);
+            return $value; // Return unchanged if transformation not allowed
+        }
+
+        $handler = $this->allowedTransformations[$transformation];
+
+        // Call the transformation handler
+        return $this->$handler($value);
+    }
+
+    /**
+     * Base64 encode transformation handler.
+     * Used for Basic Authentication headers.
+     *
+     * @param string $value The value to encode
+     * @return string The base64 encoded value
+     */
+    private function transformBase64Encode($value)
+    {
+        // Sanitize input to prevent injection
+        // Allow only alphanumeric, colons, hyphens, underscores for credentials
+        if (!preg_match('/^[a-zA-Z0-9:_\-]+$/', $value)) {
+            \Log::warning('Invalid characters in base64_encode transformation', [
+                'value' => $value
+            ]);
+            return base64_encode(''); // Return empty encode if invalid
+        }
+
+        return base64_encode($value);
+    }
+
+    /**
+     * Process template string with transformations.
+     * Handles patterns like [base64_encode(value)]
+     *
+     * @param string $template The template string
+     * @return string The processed string
+     */
+    private function processTransformations($template)
+    {
+        // Pattern to match [function_name(parameter)]
+        // More secure regex that validates structure
+        $pattern = '/\[([a-z_]+)\(([^)]+)\)\]/';
+
+        return preg_replace_callback($pattern, function ($matches) {
+            $transformationName = $matches[1];
+            $parameter = $matches[2];
+
+            // Apply the transformation
+            $result = $this->applyTransformation($transformationName, $parameter);
+
+            return $result;
+        }, $template);
+    }
+
     private function generatePrefillData($gateway,$data){
         if (!$data) abort(404);
         /*
@@ -413,28 +486,25 @@ class GatewayController extends Controller
         $others=[];
         if($gateway->headers){
             foreach (json_decode($gateway->headers) as $key=>$header){
-                $replacedHeader= Str::replace($keysToCheck, array_values($data),$header);
-                if(Str::contains($replacedHeader,$this->whiteListFunctions)){
-                    $codeToExecute=explode(']', (explode('[', $replacedHeader)[1]))[0];
-                    $codeToExecuteParameter=explode(')', (explode('(', $replacedHeader)[1]))[0];
-                    $executedResult=base64_encode($codeToExecuteParameter);
-                    //dd($codeToExecute,$replacedHeader,$codeToExecuteParameter,$executedResult);
-                    $replacedHeader=Str::replace("[".$codeToExecute."]",$executedResult,$replacedHeader);
-                }
-                $headers[$key]=$replacedHeader;
+                // First replace template variables
+                $replacedHeader = Str::replace($keysToCheck, array_values($data), $header);
+
+                // Then process any transformations securely
+                $replacedHeader = $this->processTransformations($replacedHeader);
+
+                $headers[$key] = $replacedHeader;
             }
         }
 
         if($gateway->others){
             foreach (json_decode($gateway->others) as $key=>$other){
-                $replacedHeader= Str::replace($keysToCheck, array_values($data),$other);
-                if(Str::contains($replacedHeader,$this->whiteListFunctions)){
-                    $codeToExecute=explode(']', (explode('[', $replacedHeader)[1]))[0];
-                    $codeToExecuteParameter=explode(')', (explode('(', $replacedHeader)[1]))[0];
-                    $executedResult=base64_encode($codeToExecuteParameter); //TODO:: Need to validate more or find a new way to execute the code
-                    $replacedHeader=Str::replace("[".$codeToExecute."]",$executedResult,$replacedHeader);
-                }
-                $others[$key]=$replacedHeader;
+                // First replace template variables
+                $replacedHeader = Str::replace($keysToCheck, array_values($data), $other);
+
+                // Then process any transformations securely
+                $replacedHeader = $this->processTransformations($replacedHeader);
+
+                $others[$key] = $replacedHeader;
             }
         }
         $preFillData=[

@@ -65,7 +65,53 @@ class ImportLargeContactFile implements ShouldQueue
             }
 
             // Import contacts
-            Excel::import(new RawContactsImport($customer, $this->groupId, $this->csvMapping), $this->filePath);
+            try {
+                Excel::import(new RawContactsImport($customer, $this->groupId, $this->csvMapping), $this->filePath);
+            } catch (\Exception $importEx) {
+                // Check if this is an OLE file format error
+                if (strpos($importEx->getMessage(), 'OLE file') !== false ||
+                    strpos($importEx->getMessage(), 'not recognised') !== false) {
+
+                    Log::warning("ImportLargeContactFile: OLE file error detected, using CloudConvert", [
+                        'group_id' => $this->groupId,
+                        'file' => basename($this->filePath),
+                        'error' => $importEx->getMessage()
+                    ]);
+
+                    // Use CloudConvert API to convert to CSV
+                    $cloudConvert = new \App\Services\CloudConvertService();
+                    $inputFormat = pathinfo($this->filePath, PATHINFO_EXTENSION);
+
+                    $conversionResult = $cloudConvert->convertToCsv($this->filePath, $inputFormat);
+
+                    if (!$conversionResult['success']) {
+                        throw new \Exception('CloudConvert conversion failed: ' . ($conversionResult['error'] ?? 'Unknown error'));
+                    }
+
+                    $csvPath = $conversionResult['file_path'];
+
+                    Log::info("ImportLargeContactFile: CloudConvert conversion successful", [
+                        'group_id' => $this->groupId,
+                        'original' => basename($this->filePath),
+                        'csv' => basename($csvPath),
+                        'format' => $inputFormat
+                    ]);
+
+                    // Retry import with CSV file
+                    Excel::import(new RawContactsImport($customer, $this->groupId, $this->csvMapping), $csvPath);
+
+                    // Clean up original file
+                    @unlink($this->filePath);
+
+                    Log::info('ImportLargeContactFile: Import completed after CloudConvert conversion', [
+                        'group_id' => $this->groupId,
+                        'file' => $csvPath
+                    ]);
+                } else {
+                    // Re-throw other exceptions
+                    throw $importEx;
+                }
+            }
 
             // Get final contact count
             $contactCount = \App\Models\ContactGroup::where('group_id', $this->groupId)->count();

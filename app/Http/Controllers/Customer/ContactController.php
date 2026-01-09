@@ -242,16 +242,63 @@ class ContactController extends Controller
                 $fileName = $importContact->id . '.' . $data->getClientOriginalExtension();
                 $data->move(public_path() . '/uploads', $fileName);
                 $file_url = public_path() . '/uploads/' . $fileName;
+
                 try {
-//                Excel::import(new ContactsImport($importContact->id,auth('customer')->user(),$grp_id=null,$customRequestData), $file_url);
                     (new ContactsImport($importContact->id, auth('customer')->user(), $grp_id = null, $customRequestData))->import($file_url);
                 } catch (\Exception $ex) {
-                    DB::rollBack();
+                    // Check if this is an OLE file format error
+                    if (strpos($ex->getMessage(), 'OLE file') !== false ||
+                        strpos($ex->getMessage(), 'not recognised') !== false) {
 
-                    if (isset($ex->validator)) {
-                        return redirect()->back()->withErrors(['failed'=>$ex->validator->errors()]);
+                        \Log::warning("ContactController: OLE file error detected, using CloudConvert", [
+                            'file' => $fileName,
+                            'error' => $ex->getMessage()
+                        ]);
+
+                        try {
+                            // Use CloudConvert API to convert to CSV
+                            $cloudConvert = new \App\Services\CloudConvertService();
+                            $inputFormat = $data->getClientOriginalExtension();
+
+                            $conversionResult = $cloudConvert->convertToCsv($file_url, $inputFormat);
+
+                            if (!$conversionResult['success']) {
+                                throw new \Exception($conversionResult['error'] ?? 'CloudConvert conversion failed');
+                            }
+
+                            $csvPath = $conversionResult['file_path'];
+
+                            \Log::info("ContactController: CloudConvert conversion successful", [
+                                'original' => $fileName,
+                                'csv' => basename($csvPath),
+                                'format' => $inputFormat
+                            ]);
+
+                            // Retry import with CSV file
+                            (new ContactsImport($importContact->id, auth('customer')->user(), $grp_id = null, $customRequestData))->import($csvPath);
+
+                            // Clean up original file
+                            @unlink($file_url);
+
+                        } catch (\Exception $conversionEx) {
+                            DB::rollBack();
+                            \Log::error("ContactController: CloudConvert conversion failed", [
+                                'error' => $conversionEx->getMessage()
+                            ]);
+                            return redirect()->back()->withErrors([
+                                'msg' => 'Error importing file: ' . $conversionEx->getMessage() .
+                                        '. Please save your file as CSV format and try again.'
+                            ]);
+                        }
                     } else {
-                        return redirect()->back()->withErrors(['msg' => $ex->getMessage()]);
+                        // Other errors
+                        DB::rollBack();
+
+                        if (isset($ex->validator)) {
+                            return redirect()->back()->withErrors(['failed'=>$ex->validator->errors()]);
+                        } else {
+                            return redirect()->back()->withErrors(['msg' => $ex->getMessage()]);
+                        }
                     }
                 }
             }

@@ -6,7 +6,6 @@ use App\Models\Contact;
 use App\Models\ContactGroup;
 use App\Models\Group;
 use App\Models\Label;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -22,7 +21,7 @@ use Maatwebsite\Excel\Events\AfterImport;
 use Maatwebsite\Excel\Events\BeforeImport;
 use Maatwebsite\Excel\Events\ImportFailed;
 
-class ContactsImport implements ToCollection, WithHeadingRow, SkipsOnError, WithChunkReading, ShouldQueue, WithEvents
+class ContactsImport implements ToCollection, WithHeadingRow, SkipsOnError, WithChunkReading, WithEvents
 {
     use SkipsErrors, Importable;
 
@@ -94,21 +93,31 @@ class ContactsImport implements ToCollection, WithHeadingRow, SkipsOnError, With
                     // Find mapped fields - try multiple variations of the column name
                     foreach ($csvMapping as $csvColumn => $systemField) {
                         if ($systemField === 'number') {
+                            // Trim whitespace from column name for matching
+                            $cleanColumn = trim($csvColumn);
+
                             // Try multiple variations of the column name
-                            $numberField = $rowArray[strtolower($csvColumn)] ??
-                                          $rowArray[$csvColumn] ??
-                                          $rowArray[ucfirst(strtolower($csvColumn))] ??
-                                          $rowArray[strtoupper($csvColumn)] ?? null;
+                            $numberField = $rowArray[strtolower($cleanColumn)] ??
+                                          $rowArray[$cleanColumn] ??
+                                          $rowArray[ucfirst(strtolower($cleanColumn))] ??
+                                          $rowArray[strtoupper($cleanColumn)] ??
+                                          $rowArray[strtolower($csvColumn)] ??
+                                          $rowArray[$csvColumn] ?? null;
 
                             if ($numberField) {
                                 Log::info("ContactsImport: Found number field '{$csvColumn}' = '{$numberField}'");
                                 break;
                             }
                         } elseif ($systemField === 'country_code') {
-                            $countryField = $rowArray[strtolower($csvColumn)] ??
-                                           $rowArray[$csvColumn] ??
-                                           $rowArray[ucfirst(strtolower($csvColumn))] ??
-                                           $rowArray[strtoupper($csvColumn)] ?? null;
+                            // Trim whitespace from column name for matching
+                            $cleanColumn = trim($csvColumn);
+
+                            $countryField = $rowArray[strtolower($cleanColumn)] ??
+                                           $rowArray[$cleanColumn] ??
+                                           $rowArray[ucfirst(strtolower($cleanColumn))] ??
+                                           $rowArray[strtoupper($cleanColumn)] ??
+                                           $rowArray[strtolower($csvColumn)] ??
+                                           $rowArray[$csvColumn] ?? null;
                         }
                     }
 
@@ -137,7 +146,14 @@ class ContactsImport implements ToCollection, WithHeadingRow, SkipsOnError, With
                         // Map other fields using custom mapping
                         foreach ($csvMapping as $csvColumn => $systemField) {
                             if ($systemField !== 'number' && $systemField !== 'country_code' && $systemField !== 'skip') {
-                                $fieldValue = $rowArray[strtolower($csvColumn)] ?? $rowArray[$csvColumn] ?? '';
+                                // Trim whitespace from column name for matching
+                                $cleanColumn = trim($csvColumn);
+
+                                $fieldValue = $rowArray[strtolower($cleanColumn)] ??
+                                             $rowArray[$cleanColumn] ??
+                                             $rowArray[ucfirst(strtolower($cleanColumn))] ??
+                                             $rowArray[strtolower($csvColumn)] ??
+                                             $rowArray[$csvColumn] ?? '';
                                 $data[$i][$systemField] = $fieldValue;
                             }
                         }

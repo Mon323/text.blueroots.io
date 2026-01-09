@@ -3,6 +3,10 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
+use App\Mail\NumberPurchaseRequestMail;
+use App\Mail\NumberPurchaseAdminNotificationMail;
+use App\Mail\NumberRemovalMail;
+use App\Mail\NumberRemovalAdminNotificationMail;
 use App\Models\BillingRequest;
 use App\Models\CustomerNumber;
 use App\Models\Keyword;
@@ -15,6 +19,7 @@ use App\Models\FromGroupNumber;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
 
 class NumberController extends Controller
 {
@@ -144,7 +149,9 @@ class NumberController extends Controller
         $numberReq->number_id = $number->id;
         $numberReq->save();
 
-        // TODO:: send email to customer here
+        // V2.3: Send number purchase request emails
+        Mail::to($customer->email)->send(new NumberPurchaseRequestMail($customer, $number));
+        Mail::send(new NumberPurchaseAdminNotificationMail($customer, $number));
 
         return redirect()->back()->with('success', trans('customer.messages.receive_request'));
     }
@@ -178,9 +185,19 @@ class NumberController extends Controller
         }
 
         FromGroupNumber::where('number',$number->number)->delete();
+
+        // Store number details before deletion
+        $numberDetails = [
+            'number' => $number->number,
+            'price' => $number->price ?? 'N/A',
+        ];
+
         $number->delete();
 
-        //TODO:: Send a mail here to the customer and the admin as well
+        // V2.3: Send number removal emails
+        Mail::to($customer->email)->send(new NumberRemovalMail($customer, $numberDetails));
+        Mail::send(new NumberRemovalAdminNotificationMail($customer, $numberDetails));
+
         return back()->with('success', trans('customer.messages.number_removed'));
 
     }

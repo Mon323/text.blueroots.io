@@ -6,6 +6,7 @@ use App\Events\DeleteSmsData;
 use App\Events\SendMail;
 use App\Http\Controllers\Controller;
 use App\Listeners\ProcessDeleteData;
+use App\Mail\EmailVerificationMail;
 use App\Models\BecameReseller;
 use App\Models\Customer;
 use App\Models\DbBackup;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Response;
+use Illuminate\Support\Str;
 
 class SettingsController extends Controller
 {
@@ -112,7 +114,13 @@ class SettingsController extends Controller
         if ($pre_email != $new_email) {
             $user->email_verified_at = null;
 
-            //TODO::send email here to verify email address
+            // V2.3: Send email verification
+            $verificationToken = Str::random(60);
+            DB::table('email_verifications')->updateOrInsert(
+                ['user_id' => $user->id],
+                ['token' => $verificationToken, 'email' => $new_email, 'created_at' => now()]
+            );
+            Mail::to($new_email)->send(new EmailVerificationMail($user->name, $new_email, $verificationToken));
         }
         $user->name = $request->u_name;
         $user->email = $new_email;

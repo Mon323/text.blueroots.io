@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Plan extends Model
 {
+    use HasFactory;
     protected $fillable = [
         'title', 'plan_type','price','status','added_by','custom_date','recurring_type','admin_id','sms_sending_limit','max_contact','contact_group_limit',
         'sms_unit_price','free_sms_credit','enable_for','api_availability','sender_id_verification','set_as_popular',

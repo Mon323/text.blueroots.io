@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Number extends Model
 {
+    use HasFactory;
     protected $fillable = [
         'number', 'purch_price', 'sell_price','status','is_default','sms_capability','mms_capability','voice_capability','whatsapp_capability',
         'dynamic_gateway_id'

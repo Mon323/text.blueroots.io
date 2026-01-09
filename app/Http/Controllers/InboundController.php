@@ -344,18 +344,18 @@ class InboundController extends Controller
                 //Reply Back
 
                 if ($contact) {
-                    //TODO::find customer
+                    // V2.3: Find customer by number
                     $customer = Customer::where('id', $contact->customer_id)->first();
                     if ($customer) {
 
-                        //TODO::check customer inbound settings
+                        // V2.3: Check customer inbound settings
                         $from_number = $customer->settings()->where('name', 'inbound_setting')->first();
 
                         if ($from_number) {
                             $from_number_value=json_decode($from_number->value);
                             $sender_type=isset($from_number_value->sender_type)?$from_number_value->sender_type:'';
 
-                            //TODO::defind dynamic gateway id & from number/senderID
+                            // V2.3: Define dynamic gateway id & from number/senderID
                             if($sender_type && isset($from_number_value->number) && $sender_type=='number'){
                                 $fromNumber=$customer->numbers()->where('id', $from_number_value->number)->firstOrFail();
                                 $sender_from_number=$fromNumber->number;
@@ -567,7 +567,7 @@ class InboundController extends Controller
         $this->checkKeyword($From, $Body, $customer_number,$contact,$message);
 
 
-        //TODO::Credit minus for inbox sms
+        // V2.3: Credit deduction for inbox sms
         $current_plan = $customer->plan;
         if (!$current_plan){
             Log::error("Customer plan not found on inbound");

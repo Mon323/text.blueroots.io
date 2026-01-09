@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
+use App\Mail\BillingRequestMail;
+use App\Mail\BillingRequestAdminNotificationMail;
 use App\Models\BillingRequest;
 use App\Models\CustomerPlan;
 use App\Models\Number;
 use App\Models\Plan;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 
 
 class BillingController extends Controller
@@ -59,7 +62,9 @@ class BillingController extends Controller
         $planReq->plan_id=$plan->id;
         $planReq->save();
 
-        // TODO:: send email to customer here
+        // V2.3: Send billing request emails
+        Mail::to($customer->email)->send(new BillingRequestMail($customer, $plan));
+        Mail::send(new BillingRequestAdminNotificationMail($customer, $plan));
 
         return redirect()->back()->with('success','We have received your request. We Will contact with you shortly');
     }

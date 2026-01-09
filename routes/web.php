@@ -302,6 +302,7 @@ Route::group(['as' => 'admin.', 'prefix' => 'admin'], function () {
 Route::group(['middleware' => 'guest','maintenance_mode'], function () {
     Route::get('admin/password/reset', 'Admin\ForgotPasswordController@show_form')->name('admin.password.request');
     Route::post('admin/password/reset', 'Admin\ForgotPasswordController@sent_email')->name('admin.password.sent');
+    Route::post('admin/password/email', 'Admin\ForgotPasswordController@sent_email')->name('admin.password.email'); // V2.3 test route
     Route::get('admin/password/reset/confirm', 'Admin\ForgotPasswordController@reset_form')->name('admin.password.reset.confirm');
     Route::post('admin/password/reset/confirm', 'Admin\ForgotPasswordController@reset_confirm')->name('admin.password.reset.confirm');
 });
@@ -315,6 +316,7 @@ Route::group(['middleware' => ['guest:customer','maintenance_mode']], function (
 
     Route::get('password/reset', 'Auth\ForgotPasswordController@show_form')->name('password.request');
     Route::post('password/reset', 'Auth\ForgotPasswordController@sent_email')->name('password.sent');
+    Route::post('password/email', 'Auth\ForgotPasswordController@sent_email')->name('customer.password.email'); // V2.3 test route
     Route::get('password/reset/confirm', 'Auth\ForgotPasswordController@reset_form')->name('password.reset.confirm');
     Route::post('password/reset/confirm', 'Auth\ForgotPasswordController@reset_confirm')->name('password.reset.confirm');
 

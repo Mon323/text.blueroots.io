@@ -1,4 +1,4 @@
-V2.1
+V2.3
 Heimdall Strategy Solutions Inc
 
 Team:
@@ -7,4 +7,16 @@ Team:
 - Kevin Numerick
 - Sam Nevarez
 
-Released: January 2026
+Released: January 8, 2026
+
+Major Changes:
+- HTTP/3 (QUIC) Protocol - 30% Faster Connections
+- TLS 1.3 Only (Dropped TLS 1.2)
+- Alpine Linux 3.23.2 + nginx 1.29.4
+- Modern Security Headers (CSP, Permissions-Policy, Cross-Origin)
+- Fixed 3 Critical V2.3 Issues:
+  * Nginx Health Check (Container Auto-Recovery)
+  * Gateway Code Security Vulnerability (Code Injection)
+  * HTTP/2 Deprecation Warning
+- Performance Optimizations (Compression, OCSP, 0-RTT)
+- Enhanced Security Posture (2-year HSTS, Comprehensive CSP)

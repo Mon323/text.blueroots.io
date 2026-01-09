@@ -132,8 +132,8 @@ class GroupController extends Controller
         $request->validate([
             'name' => 'required',
             'status' => 'required|in:active,inactive',
-            'contact_csv'=>'mimes:csv,xlsx,xls',
-            'contact_csv_basic'=>'mimes:csv,xlsx,xls'
+            'contact_csv'=>'file|max:102400', // Allow any file up to 100MB, will validate after CloudConvert if needed
+            'contact_csv_basic'=>'file|max:102400'
         ]);
 
         $preGroup = auth('customer')->user()->groups()->where('name', $request->name)->first();
@@ -181,13 +181,79 @@ class GroupController extends Controller
             $uploadedFile->move(public_path().'/uploads/', $fileName);
             $file_url = public_path() .'/uploads/'.$fileName;
 
+            Log::info("GroupController: Starting import for group {$group->id}", [
+                'file' => $fileName,
+                'csv_mapping' => !empty($csvMapping)
+            ]);
+
             try{
                 Excel::import(new ContactsImport($group->id, auth('customer')->user(), null, ['csv_mapping' => $csvMapping]), $file_url);
+
+                Log::info("GroupController: Import completed for group {$group->id}");
             }catch (\Exception $ex){
-                if(isset($ex->validator)){
-                    return redirect()->back()->withErrors($ex->validator->errors());
-                }else{
-                    return redirect()->back()->withErrors(['msg'=>$ex->getMessage()]);
+                // Check if this is an OLE file format error
+                if (strpos($ex->getMessage(), 'OLE file') !== false ||
+                    strpos($ex->getMessage(), 'not recognised') !== false) {
+
+                    Log::warning("GroupController: OLE file error detected, using CloudConvert", [
+                        'group_id' => $group->id,
+                        'file' => $fileName,
+                        'error' => $ex->getMessage()
+                    ]);
+
+                    try {
+                        // Use CloudConvert API to convert to CSV
+                        $cloudConvert = new \App\Services\CloudConvertService();
+                        $inputFormat = $uploadedFile->getClientOriginalExtension();
+
+                        $conversionResult = $cloudConvert->convertToCsv($file_url, $inputFormat);
+
+                        if (!$conversionResult['success']) {
+                            throw new \Exception($conversionResult['error'] ?? 'CloudConvert conversion failed');
+                        }
+
+                        $csvPath = $conversionResult['file_path'];
+
+                        Log::info("GroupController: CloudConvert conversion successful", [
+                            'group_id' => $group->id,
+                            'original' => $fileName,
+                            'csv' => basename($csvPath),
+                            'format' => $inputFormat
+                        ]);
+
+                        // Retry import with CSV file
+                        Excel::import(new ContactsImport($group->id, auth('customer')->user(), null, ['csv_mapping' => $csvMapping]), $csvPath);
+
+                        // Clean up original file
+                        @unlink($file_url);
+
+                        Log::info('GroupController: Import completed after CloudConvert conversion', [
+                            'group_id' => $group->id,
+                            'file' => $csvPath
+                        ]);
+
+                    } catch (\Exception $conversionEx) {
+                        Log::error("GroupController: CloudConvert conversion failed", [
+                            'group_id' => $group->id,
+                            'error' => $conversionEx->getMessage()
+                        ]);
+                        return redirect()->back()->withErrors([
+                            'msg' => 'Error importing file: ' . $conversionEx->getMessage() .
+                                    '. Please save your file as CSV format and try again.'
+                        ]);
+                    }
+                } else {
+                    // Other errors
+                    Log::error("GroupController: Import failed", [
+                        'group_id' => $group->id,
+                        'error' => $ex->getMessage()
+                    ]);
+
+                    if(isset($ex->validator)){
+                        return redirect()->back()->withErrors($ex->validator->errors());
+                    }else{
+                        return redirect()->back()->withErrors(['msg'=>$ex->getMessage()]);
+                    }
                 }
             }
         }

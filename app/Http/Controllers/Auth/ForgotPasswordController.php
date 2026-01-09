@@ -69,15 +69,8 @@ class ForgotPasswordController extends Controller
                     SendMail::dispatch($customer->email, $emailTemplate->subject, $regTemp, $config);
                 }
             }else {
-                //TODO::send email here with type like customer or admin
-                //URL: password/reset?customer=1&token=alksjdflasjkdfl&type=customer
-                $emailTemplate = get_email_template('forget_password');
-                if ($emailTemplate) {
-                    $route = route('password.reset.confirm', ['customer' => $customer->id, 'token' => $token, 'type' => 'customer']);
-                    $regTemp = str_replace('{customer_name}', $customer->first_name . ' ' . $customer->last_name, $emailTemplate->body);
-                    $regTemp = str_replace('{reset_url}', "<a href=" . $route . ">" . trans('admin.settings.click_here') . "</a>", $regTemp);
-                    SendMail::dispatch($customer->email, $emailTemplate->subject, $regTemp);
-                }
+                // V2.3: Send password reset email using Mail class
+                Mail::to($customer->email)->send(new \App\Mail\CustomerPasswordResetMail($customer, $token));
             }
             DB::commit();
             return redirect()->route('login')->with('success', 'An instruction has been sent to your email');

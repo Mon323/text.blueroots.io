@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Contact extends Model
 {
+    use HasFactory;
     protected $fillable=['number','unique_id','first_name','customer_id','last_name','email','company','email_notification','address','zip_code','city','state','note','label_id','contact_dial_code','unique_random_number'];
 
    public function getFullNameAttribute(){

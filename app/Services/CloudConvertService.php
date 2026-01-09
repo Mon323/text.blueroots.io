@@ -79,9 +79,10 @@ class CloudConvertService
             $jobId = $jobResponse['job_id'];
             $uploadTaskId = $jobResponse['upload_task_id'];
             $uploadUrl = $jobResponse['upload_url'];
+            $uploadParameters = $jobResponse['upload_parameters'];
 
             // Step 2: Upload file
-            $uploadResponse = $this->uploadFile($uploadUrl, $inputFilePath);
+            $uploadResponse = $this->uploadFile($uploadUrl, $uploadParameters, $inputFilePath);
             if (!$uploadResponse['success']) {
                 return $uploadResponse;
             }
@@ -166,7 +167,8 @@ class CloudConvertService
                 'success' => true,
                 'job_id' => $data['data']['id'],
                 'upload_task_id' => $uploadTask['id'],
-                'upload_url' => $uploadTask['result']['form']['url'] ?? null
+                'upload_url' => $uploadTask['result']['form']['url'] ?? null,
+                'upload_parameters' => $uploadTask['result']['form']['parameters'] ?? []
             ];
 
         } catch (\Exception $e) {
@@ -180,14 +182,28 @@ class CloudConvertService
     /**
      * Upload file to CloudConvert
      */
-    protected function uploadFile(string $uploadUrl, string $filePath): array
+    protected function uploadFile(string $uploadUrl, array $uploadParameters, string $filePath): array
     {
         try {
-            $response = Http::attach(
-                'file',
-                file_get_contents($filePath),
-                basename($filePath)
-            )->post($uploadUrl);
+            // Build multipart form data with CloudConvert parameters
+            $multipart = [];
+
+            // Add form parameters from CloudConvert
+            foreach ($uploadParameters as $key => $value) {
+                $multipart[] = [
+                    'name' => $key,
+                    'contents' => $value
+                ];
+            }
+
+            // Add file
+            $multipart[] = [
+                'name' => 'file',
+                'contents' => fopen($filePath, 'r'),
+                'filename' => basename($filePath)
+            ];
+
+            $response = Http::asMultipart()->post($uploadUrl, $multipart);
 
             if (!$response->successful()) {
                 throw new \Exception('Upload failed: ' . $response->body());

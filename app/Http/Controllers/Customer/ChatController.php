@@ -436,7 +436,7 @@ class ChatController extends Controller
             }
         }
 
-        //TODO::Filter Unread Only
+        // V2.3: Filter Unread Only
         if($request->unread_only && $request->unread_only=='true'){
             $allNumbers = $allNumbers->where('is_read', 'no');
         }
@@ -584,14 +584,14 @@ class ChatController extends Controller
         $allNumbers = $allNumbers->limit($no_of_data)->offset($offset)->get();
 
 
-        //TODO::Filter OrderBy Old
+        // V2.3: Filter OrderBy Old
         if ($request->order_by_oldest && $request->order_by_oldest == 'true') {
             $from_numbers = $allNumbers->sortBy('created_at')->pluck('to')->unique();
         } else {
             $from_numbers = $allNumbers->sortByDesc('created_at')->pluck('to')->unique();
         }
 
-        //TODO::Manage Staff Section Chat Data
+        // V2.3: Manage Staff Section Chat Data
         if(auth('customer')->user()->type=='staff') {
             $assign_staff_contacts=AssignStaffContact::where('staff_id', auth('customer')->user()->id)->pluck('contact_id');
             $from_numbers=$customer->contacts()->whereIn('id', $assign_staff_contacts)->get();

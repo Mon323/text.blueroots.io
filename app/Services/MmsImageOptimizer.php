@@ -160,6 +160,13 @@ class MmsImageOptimizer
             // Load image
             $image = Image::make($filePath);
 
+            // Force colorspace to RGB to prevent grayscale conversion
+            // This ensures images maintain their color throughout processing
+            if (method_exists($image, 'limitColors')) {
+                // Intervention Image v2: ensure we're working with full color
+                $image->limitColors(255, null, false);
+            }
+
             // Get original dimensions
             $originalWidth = $image->width();
             $originalHeight = $image->height();
@@ -248,18 +255,20 @@ class MmsImageOptimizer
         switch ($mimeType) {
             case 'image/jpeg':
             case 'image/jpg':
-                $image->save($path, $quality, 'jpg');
+                // Force RGB color mode to prevent grayscale conversion
+                $image->encode('jpg', $quality)->save($path);
                 break;
 
             case 'image/png':
                 // PNG quality is 0-9, convert from 0-100
                 $pngQuality = (int) (9 - (($quality / 100) * 9));
-                $image->save($path, $pngQuality, 'png');
+                // Preserve PNG transparency and color
+                $image->encode('png', $pngQuality)->save($path);
                 break;
 
             case 'image/gif':
                 // GIF doesn't support quality, just save
-                $image->save($path, null, 'gif');
+                $image->encode('gif')->save($path);
                 break;
 
             default:

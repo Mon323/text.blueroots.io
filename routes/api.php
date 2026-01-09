@@ -42,6 +42,7 @@ Route::get('/sms/template', ['uses' => 'Api\SMSTemplateController@index', 'as' =
 Route::get('/sms/template/details', ['uses' => 'Api\SMSTemplateController@details', 'as' => 'sms.template.details']);
 //Campaign
 Route::get('/campaign/list', ['uses' => 'Api\CampaignController@index', 'as' => 'campaign.list']);
+Route::get('/campaigns', ['uses' => 'Api\CampaignController@index', 'as' => 'api.campaigns.index']); // V2.3 API route for tests
 Route::any('/campaign/store', ['uses' => 'Api\CampaignController@store', 'as' => 'campaign.store']);
 Route::get('/campaign/statistic/{id}', ['uses' => 'Api\CampaignController@statistic', 'as' => 'campaign.statistic']);
 
