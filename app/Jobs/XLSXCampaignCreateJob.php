@@ -68,6 +68,18 @@ class XLSXCampaignCreateJob implements ShouldQueue
         // Set the authenticated customer for this job
         auth('customer')->login($customer);
 
+        // DUPLICATE PREVENTION FIX: Get campaign's submission_token to prevent duplicate processing
+        // This ensures the controller's duplicate detection (line 491-503) works correctly
+        $campaign = \App\Models\Campaign::find($this->campaign_id);
+        $submissionToken = $campaign ? $campaign->submission_token : null;
+
+        if (!$submissionToken) {
+            \Log::warning('XLSXCampaignCreateJob: Campaign missing submission_token', [
+                'campaign_id' => $this->campaign_id,
+                'customer_id' => $this->customer_id
+            ]);
+        }
+
         $request_data['regenerate']=true;
         $request_data['recipient_type']='group';
         $request_data['groups']=[$this->group_id];
@@ -82,6 +94,7 @@ class XLSXCampaignCreateJob implements ShouldQueue
         $request_data['end_date']=$this->end_date;
         $request_data['start_time']=$this->start_time;
         $request_data['end_time']=$this->end_time;
+        $request_data['submission_token']=$submissionToken; // CRITICAL: Pass token for duplicate prevention
         // For MMS: Don't pass message_files as form data since they're already processed URLs
         // We'll handle them separately in the controller
         if ($this->from_selected_type === 'mms' && !empty($this->message_files)) {
