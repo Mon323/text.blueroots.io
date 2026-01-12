@@ -50,7 +50,7 @@ class RawCampaignContactsImport implements ToCollection, SkipsOnError, WithChunk
     private $headerRow = null;
     private $headerMapping = [];
     private $isFirstChunk = true;
-    private $processedPhoneNumbers = []; // Track phone numbers across ALL chunks
+    private $processedPhoneNumbers = []; // Track phone numbers across ALL chunks to prevent duplicates
 
     public function __construct($customer, $campaign_id, $group_id, $from,$find_gateway_id, $body, $start_date, $end_date, $start_time, $end_time, $from_selected_type = 'sms', $message_files = [], $csv_mapping = null)
     {
@@ -182,7 +182,6 @@ class RawCampaignContactsImport implements ToCollection, SkipsOnError, WithChunk
                     if (isset($this->processedPhoneNumbers[$finalNumber])) {
                         continue; // Skip duplicate from previous chunk
                     }
-
                     // Mark this phone number as processed
                     $this->processedPhoneNumbers[$finalNumber] = true;
 

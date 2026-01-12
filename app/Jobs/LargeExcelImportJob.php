@@ -49,7 +49,7 @@ class LargeExcelImportJob implements ShouldQueue
     public $csv_mapping;
 
     /**
-     * Job timeout - 30 minutes for very large files
+     * Job timeout - 30 minutes for large imports
      */
     public $timeout = 1800;
 

@@ -1137,7 +1137,7 @@ function checkMasking()
     if (!$cacheCustomerPLan) {
         return 'no';
     }
-    $cache_in_seconds = env('CACHE_TIME');
+    $cache_in_seconds = config('cache.ttl', 3600);
     $cachePlans = cache('check_plan_masking_' . $customer->id);
     if (is_null($cachePlans)) {
         $plan = \App\Models\Plan::where('id', $customer->plan->plan_id)->first();
@@ -1154,7 +1154,7 @@ function checkMasking()
 }
 
 function wallet(){
-//    $cache_in_seconds = env('CACHE_TIME');
+//    $cache_in_seconds = config('cache.ttl', 3600);
     $customer=auth('customer')->user();
 //    cache()->flush();
 //    $cacheWallet = cache('wallet_'.$customer->id);
@@ -1171,7 +1171,7 @@ function wallet(){
 }
 function checkVerifySeller()
 {
-    $cache_in_seconds = env('CACHE_TIME');
+    $cache_in_seconds = config('cache.ttl', 3600);
     $customer=auth('customer')->user();
     $cacheSellerRequest = cache('wallet_'.$customer->id);
     if (is_null($cacheSellerRequest)) {
@@ -1380,7 +1380,7 @@ function getAllWhatsAppGateway(){
 }
 function get_settings($name)
 {
-    $cache_in_seconds = env('CACHE_TIME');
+    $cache_in_seconds = config('cache.ttl', 3600);
     $value = cache('settings');
     $customer_settings = cache('customer_settings');
     $seller_settings = cache('seller_settings');

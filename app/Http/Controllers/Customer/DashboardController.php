@@ -27,7 +27,7 @@ class DashboardController extends Controller
     public function index()
     {
         $user = auth()->guard('customer')->user();
-        $cache_in_seconds=env('CACHE_TIME');
+        $cache_in_seconds = config('cache.ttl', 3600);
 
         //Cache For New Message
         $cacheNewMessageCount = cache('newMessageCount_'.$user->id);
@@ -44,7 +44,7 @@ class DashboardController extends Controller
         //Cache For Inbox Message Count
         $cacheInboxCount = cache('inboxCount_'.$user->id);
         if(is_null($cacheInboxCount)) {
-            $inboxCount = $user->message_logs()->where('type', 'inbox')->whereDate('created_at', Carbon::now())->count();
+            $inboxCount = $user->message_logs()->where('type', 'inbox')->where('created_at', '>=', Carbon::today())->where('created_at', '<', Carbon::tomorrow())->count();
             $inboxCount = cache()->remember('inboxCount_'.$user->id, $cache_in_seconds, function () use ($inboxCount) {
                 return $inboxCount;
             });
@@ -57,7 +57,7 @@ class DashboardController extends Controller
         //Cache For Sent Message Count
         $cacheSentCount = cache('sentCount_'.$user->id);
         if(is_null($cacheSentCount)) {
-            $sentCount = $user->message_logs()->where('type', 'sent')->where('status', 'succeed')->whereColumn('created_at', '<', 'updated_at')->whereDate('updated_at', Carbon::now())->count();
+            $sentCount = $user->message_logs()->where('type', 'sent')->where('status', 'succeed')->where('updated_at', '>=', Carbon::today())->where('updated_at', '<', Carbon::tomorrow())->count();
             $sentCount = cache()->remember('sentCount_'.$user->id, $cache_in_seconds, function () use ($sentCount) {
                 return $sentCount;
             });
@@ -134,7 +134,7 @@ class DashboardController extends Controller
         //Cache For InboundResponse
         $cacheInboundResponse = cache('inboundResponse_'.$user->id);
         if(is_null($cacheInboundResponse)) {
-            $inboundResponse = auth('customer')->user()->message_logs()->whereDate('created_at', now())->where('type','inbox')->count();
+            $inboundResponse = auth('customer')->user()->message_logs()->where('created_at', '>=', Carbon::today())->where('created_at', '<', Carbon::tomorrow())->where('type','inbox')->count();
             $inboundResponse = cache()->remember('inboundResponse_'.$user->id, $cache_in_seconds, function () use ($inboundResponse) {
                 return $inboundResponse;
             });
@@ -145,7 +145,7 @@ class DashboardController extends Controller
         //Cache For OutboundResponse
         $cacheOutboundResponse = cache('outboundResponse_'.$user->id);
         if(is_null($cacheOutboundResponse)) {
-            $outboundResponse = auth('customer')->user()->message_logs()->whereColumn('created_at', '<', 'updated_at')->whereDate('updated_at', now())->where('type','sent')->count();
+            $outboundResponse = auth('customer')->user()->message_logs()->where('updated_at', '>=', Carbon::today())->where('updated_at', '<', Carbon::tomorrow())->where('type','sent')->count();
             $outboundResponse = cache()->remember('outboundResponse_'.$user->id, $cache_in_seconds, function () use ($outboundResponse) {
                 return $outboundResponse;
             });
@@ -158,7 +158,7 @@ class DashboardController extends Controller
         if(is_null($cacheWeeklySent)) {
             $weeklySent = $user->message_logs()
                 ->select(DB::raw("COUNT(*) as count"),DB::Raw('DATE(updated_at) day'))
-                ->whereDate('updated_at', '>', Carbon::now()->startOfWeek())
+                ->where('updated_at', '>', Carbon::now()->startOfWeek())
                 ->where('type','sent')
                 ->groupBy('day')->pluck('count','day');
             $weeklySent = cache()->remember('weeklySent_'.$user->id, $cache_in_seconds, function () use ($weeklySent) {
@@ -173,7 +173,7 @@ class DashboardController extends Controller
         if(is_null($cacheWeeklyReceived)) {
             $weeklyReceived = $user->message_logs()
                 ->select(DB::raw("COUNT(*) as count"),DB::Raw('DATE(created_at) day'))
-                ->whereDate('created_at', '>', Carbon::now()->startOfWeek())
+                ->where('created_at', '>', Carbon::now()->startOfWeek())
                 ->where('type','inbox')
                 ->groupBy('day')->pluck('count','day');
             $weeklyReceived = cache()->remember('weeklyReceived_'.$user->id, $cache_in_seconds, function () use ($weeklyReceived) {
@@ -224,7 +224,7 @@ class DashboardController extends Controller
         //Cache For Total Message
         $cacheTodayTotalMessages = cache('todayTotalMessages_'.$user->id);
         if(is_null($cacheTodayTotalMessages)) {
-            $todayTotalMessages = $user->message_logs()->where('type', 'sent')->whereColumn('created_at', '<', 'updated_at')->whereDate('updated_at', now())->count();
+            $todayTotalMessages = $user->message_logs()->where('type', 'sent')->where('updated_at', '>=', Carbon::today())->where('updated_at', '<', Carbon::tomorrow())->count();
             $todayTotalMessages = cache()->remember('todayTotalMessages_'.$user->id, $cache_in_seconds, function () use ($todayTotalMessages) {
                 return $todayTotalMessages;
             });
@@ -250,7 +250,7 @@ class DashboardController extends Controller
         //Cache For Daily Failed Message
         $cacheDailyFailed = cache('dailyFailed_'.$user->id);
         if(is_null($cacheDailyFailed)) {
-            $dailyFailed = $user->message_logs()->where('type', 'sent')->where('status', 'failed')->whereColumn('created_at', '<', 'updated_at')->whereDate('updated_at', now())->count();
+            $dailyFailed = $user->message_logs()->where('type', 'sent')->where('status', 'failed')->where('updated_at', '>=', Carbon::today())->where('updated_at', '<', Carbon::tomorrow())->count();
             $dailyFailed = cache()->remember('dailyFailed_'.$user->id, $cache_in_seconds, function () use ($dailyFailed) {
                 return $dailyFailed;
             });
@@ -262,7 +262,7 @@ class DashboardController extends Controller
         //Cache For Weekly Failed Message
         $cacheWeeklyFailed = cache('weeklyFailed_'.$user->id);
         if(is_null($cacheWeeklyFailed)) {
-            $weeklyFailed = $user->message_logs()->where('type', 'sent')->whereDate('updated_at','>', Carbon::now()->startOfWeek())->count();
+            $weeklyFailed = $user->message_logs()->where('type', 'sent')->where('status', 'failed')->where('updated_at', '>', Carbon::now()->startOfWeek())->count();
             $weeklyFailed = cache()->remember('weeklyFailed_'.$user->id, $cache_in_seconds, function () use ($weeklyFailed) {
                 return $weeklyFailed;
             });
@@ -276,7 +276,7 @@ class DashboardController extends Controller
         //Cache For Total Delivered Message
         $cacheTotalDelivered = cache('totalDelivered_'.$user->id);
         if(is_null($cacheTotalDelivered)) {
-            $totalDelivered = $user->message_logs()->where('status', 'succeed')->whereColumn('created_at', '<', 'updated_at')->where('type', 'sent')->count();
+            $totalDelivered = $user->message_logs()->where('status', 'succeed')->where('type', 'sent')->count();
             $totalDelivered = cache()->remember('totalDelivered_'.$user->id, $cache_in_seconds, function () use ($totalDelivered) {
                 return $totalDelivered;
             });
@@ -287,7 +287,7 @@ class DashboardController extends Controller
         //Cache For Total Delivered Message
         $cacheDailyDelivered = cache('dailyDelivered_'.$user->id);
         if(is_null($cacheDailyDelivered)) {
-            $dailyDelivered = $user->message_logs()->where('status', 'succeed')->whereColumn('created_at', '<', 'updated_at')->whereDate('updated_at', now())->where('type', 'sent')->count();
+            $dailyDelivered = $user->message_logs()->where('status', 'succeed')->where('type', 'sent')->where('updated_at', '>=', Carbon::today())->where('updated_at', '<', Carbon::tomorrow())->count();
             $dailyDelivered = cache()->remember('dailyDelivered_'.$user->id, $cache_in_seconds, function () use ($dailyDelivered) {
                 return $dailyDelivered;
             });
@@ -297,7 +297,7 @@ class DashboardController extends Controller
         //Cache For Total Delivered Message
         $cacheWeeklyDelivered = cache('weeklyDelivered_'.$user->id);
         if(is_null($cacheWeeklyDelivered)) {
-            $weeklyDelivered = $user->message_logs()->where('status', 'succeed')->whereColumn('created_at', '<', 'updated_at')->whereDate('updated_at','>', Carbon::now()->startOfWeek())->where('type', 'sent')->count();
+            $weeklyDelivered = $user->message_logs()->where('status', 'succeed')->where('type', 'sent')->where('updated_at', '>', Carbon::now()->startOfWeek())->count();
             $weeklyDelivered = cache()->remember('weeklyDelivered_'.$user->id, $cache_in_seconds, function () use ($weeklyDelivered) {
                 return $weeklyDelivered;
             });
@@ -372,7 +372,7 @@ class DashboardController extends Controller
     public function redesigned()
     {
         $user = auth()->guard('customer')->user();
-        $cache_in_seconds = env('CACHE_TIME');
+        $cache_in_seconds = config('cache.ttl', 3600);
         
         // Get campaign statistics
         $data['total_campaigns'] = $user->campaigns()->count();

@@ -18,6 +18,7 @@ return [
     'cache_time' => env('CACHE_TIME',900),
     'force_ssl' => env('APP_FORCE_HTTPS',false),
     'demo_mode' => env('APP_DEMO', true),
+    'queue_monitor_password' => env('QUEUE_MONITOR_PASSWORD', 'NexusQueue2025'),
 
     /*
     |--------------------------------------------------------------------------

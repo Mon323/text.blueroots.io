@@ -16,7 +16,7 @@ class QueueMonitorController extends Controller
     public function authenticate(Request $request)
     {
         $password = $request->input('password');
-        $correctPassword = env('QUEUE_MONITOR_PASSWORD', 'NexusQueue2025');
+        $correctPassword = config('app.queue_monitor_password', 'NexusQueue2025');
 
         if ($password === $correctPassword) {
             session([

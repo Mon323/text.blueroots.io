@@ -20,7 +20,7 @@ class PlanValidate
     public function handle(Request $request, Closure $next)
     {
         $customer=auth('customer')->user();
-        $cache_in_seconds = env('CACHE_TIME');
+        $cache_in_seconds = config('cache.ttl', 3600);
         $cacheCustomerPLan = cache('current_plan_'.$customer->id);
         if (is_null($cacheCustomerPLan)) {
             $customerPLan=$customer->plan;

@@ -1,9 +1,9 @@
 {
-    "container_id": "c244bf8e27e7",
-    "started_at": "2026-01-08T04:02:31.911Z",
-    "created_at": "2026-01-08 04:02:31",
+    "container_id": "282edda53dff",
+    "started_at": "2026-01-12T21:18:28.598Z",
+    "created_at": "2026-01-12 21:18:28",
     "timezone": "UTC",
     "purpose": "nexus-sms-queue-worker",
     "auto_restart_disabled": true,
-    "last_updated": "2026-01-08T04:02:31.911Z"
+    "last_updated": "2026-01-12T21:18:28.598Z"
 }

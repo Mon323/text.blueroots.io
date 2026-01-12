@@ -1,0 +1,139 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nexus-sms-app-prod
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - ./:/var/www
+      - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini
+      - ./docker/php/www.conf:/usr/local/etc/php-fpm.d/www.conf
+      - ./storage/logs:/var/www/storage/logs
+    networks:
+      - nexus-sms-prod-network
+    environment:
+      - APP_ENV=production
+      - APP_DEBUG=false
+    depends_on:
+      - database
+    healthcheck:
+      test: ["CMD-SHELL", "php -v || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 1G
+
+  webserver:
+    image: nginx:mainline-alpine3.23
+    container_name: nexus-sms-nginx-prod
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:80:80"
+      - "45.33.5.113:80:80"
+      - "127.0.0.1:443:443"
+      - "45.33.5.113:443:443"
+      - "127.0.0.1:443:443/udp"  # HTTP/3 QUIC
+      - "45.33.5.113:443:443/udp"  # HTTP/3 QUIC
+    volumes:
+      - ./:/var/www
+      - ./docker/nginx/conf.d/:/etc/nginx/conf.d/
+      - ./storage/logs/nginx:/var/log/nginx
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    networks:
+      - nexus-sms-prod-network
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --quiet --tries=1 --spider http://127.0.0.1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Database service
+  database:
+    image: mariadb:11.8
+    container_name: nexus-sms-mysql-prod
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: nexus_sms
+      MYSQL_ROOT_PASSWORD: oa5tEUWuDO3+prAxruZVFujuoj//He7gOIiQvxgH738=
+      MYSQL_USER: nexus
+      MYSQL_PASSWORD: password
+    volumes:
+      - mysql_data:/var/lib/mysql
+    ports:
+      - "3306:3306"
+    networks:
+      - nexus-sms-prod-network
+
+  # Redis for queue management
+  redis:
+    image: redis:alpine
+    container_name: nexus-sms-redis-prod
+    restart: unless-stopped
+    networks:
+      - nexus-sms-prod-network
+
+  # Queue Worker Service
+  queue:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - ./:/var/www
+      - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini
+      - ./storage/logs:/var/www/storage/logs
+    networks:
+      - nexus-sms-prod-network
+    environment:
+      - APP_ENV=production
+      - APP_DEBUG=false
+    entrypoint: ["/bin/bash", "-c"]
+    command: ["/var/www/docker/queue-startup.sh"]
+    depends_on:
+      - redis
+      - app
+      - database
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+        reservations:
+          memory: 512M
+
+  # Pandas Microservice for Smart Import (V2.2)
+  pandas-microservice:
+    build:
+      context: ./pandas-microservice
+      dockerfile: Dockerfile
+    container_name: nexus-pandas-microservice
+    restart: unless-stopped
+    ports:
+      - "8001:8001"
+    networks:
+      - nexus-sms-prod-network
+    environment:
+      - PYTHONUNBUFFERED=1
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+networks:
+  nexus-sms-prod-network:
+    driver: bridge
+
+volumes:
+  mysql_data:
