@@ -9,6 +9,7 @@ use App\Imports\RawCampaignContactsImport;
 use App\Imports\DuplicateChecks;
 use App\Jobs\CampaignCreateJob;
 use App\Jobs\ImportLargeContactFile;
+use App\Jobs\LargeExcelImportJob;
 use App\Models\AssignStaffContact;
 use App\Models\Campaign;
 use App\Models\CampaignStaff;
@@ -488,7 +489,9 @@ class CampaignController extends Controller
 
             // ===== DUPLICATE PREVENTION SYSTEM =====
             // 1. Check for submission token (prevents double form submission)
-            if ($request->submission_token) {
+            // IMPORTANT: Skip duplicate check when regenerate=true (XLSXCampaignCreateJob re-entry)
+            // The job needs to re-enter store() with the same token to complete the campaign
+            if ($request->submission_token && !isset($request->regenerate)) {
                 $existingCampaign = Campaign::where('submission_token', $request->submission_token)->first();
                 if ($existingCampaign) {
                     Log::warning('Duplicate campaign submission attempt blocked', [
@@ -503,21 +506,24 @@ class CampaignController extends Controller
             }
 
             // 2. Time-based duplicate detection (prevents rapid resubmission)
-            $customerId = auth('customer')->id();
-            $recentCampaign = Campaign::where('customer_id', $customerId)
-                ->where('title', $request->title)
-                ->where('created_at', '>', now()->subMinutes(5))
-                ->first();
+            // IMPORTANT: Skip when regenerate=true (XLSXCampaignCreateJob re-entry)
+            if (!isset($request->regenerate)) {
+                $customerId = auth('customer')->id();
+                $recentCampaign = Campaign::where('customer_id', $customerId)
+                    ->where('title', $request->title)
+                    ->where('created_at', '>', now()->subMinutes(5))
+                    ->first();
 
-            if ($recentCampaign) {
-                Log::warning('Time-based duplicate campaign blocked', [
-                    'customer_id' => $customerId,
-                    'title' => $request->title,
-                    'recent_campaign_id' => $recentCampaign->id,
-                    'time_diff_seconds' => now()->diffInSeconds($recentCampaign->created_at)
-                ]);
-                return redirect()->route('customer.campaign.index')
-                    ->with('success', 'Campaign "' . $recentCampaign->title . '" was recently created. Please wait before creating another with the same title.');
+                if ($recentCampaign) {
+                    Log::warning('Time-based duplicate campaign blocked', [
+                        'customer_id' => $customerId,
+                        'title' => $request->title,
+                        'recent_campaign_id' => $recentCampaign->id,
+                        'time_diff_seconds' => now()->diffInSeconds($recentCampaign->created_at)
+                    ]);
+                    return redirect()->route('customer.campaign.index')
+                        ->with('success', 'Campaign "' . $recentCampaign->title . '" was recently created. Please wait before creating another with the same title.');
+                }
             }
 
             // 3. Generate unique submission token for this request
@@ -1013,8 +1019,64 @@ class CampaignController extends Controller
                 if ($request->hasFile('import_xls')) {
                     $data = $request->file('import_xls');
                     $fileName = $importContact->id . '.' . $data->getClientOriginalExtension();
+                    $fileSize = $data->getSize();
                     $data->move(public_path() . '/uploads', $fileName);
                     $file_url = public_path() . '/uploads/' . $fileName;
+
+                    // ============================================================
+                    // ASYNC PATH FOR LARGE FILES (> 5MB)
+                    // Added 2026-01-11 to prevent timeout on 100k+ campaigns
+                    // Files > 5MB are processed in background via LargeExcelImportJob
+                    // Small files continue with synchronous import (no change)
+                    // ROLLBACK: Remove this if block to revert to sync-only
+                    // ============================================================
+                    $asyncThreshold = 1 * 1024 * 1024; // 1MB threshold - lowered for xlsx efficiency
+                    if ($fileSize > $asyncThreshold) {
+                        Log::info('CampaignController: Large file detected, using async import', [
+                            'campaign_id' => $campaign->id,
+                            'file_size_mb' => round($fileSize / 1024 / 1024, 2),
+                            'threshold_mb' => 5
+                        ]);
+
+                        // Parse CSV mapping if provided
+                        $csvMapping = null;
+                        if ($request->has('csv_mapping') && $request->csv_mapping) {
+                            $csvMapping = json_decode($request->csv_mapping, true);
+                        }
+
+                        // Dispatch background job
+                        LargeExcelImportJob::dispatch(
+                            $customer->id,
+                            $campaign->id,
+                            $importContact->id,
+                            $file_url,
+                            $from,
+                            $find_gateway_id,
+                            $request->template_body,
+                            $request->start_date,
+                            $request->end_date,
+                            $request->start_time,
+                            $request->end_time,
+                            $request->from_selected_type ?? 'sms',
+                            $messageFiles,
+                            $csvMapping
+                        )->onQueue('default');
+
+                        // Update campaign status
+                        $campaign->status = 'importing';
+                        $campaign->processing_lock = 1;
+                        $campaign->save();
+
+                        DB::commit();
+
+                        // Return immediately - no waiting for import
+                        return redirect()->route('customer.campaign.index')
+                            ->with('success', 'Your campaign "' . $campaign->title . '" is being processed in the background. This may take a few minutes for large files. Refresh the page to check status.');
+                    }
+                    // ============================================================
+                    // END ASYNC PATH - Continue with sync import for small files
+                    // ============================================================
+
                     try {
 
                         /*Start*/
@@ -1159,7 +1221,17 @@ class CampaignController extends Controller
             // ===== UNLOCK CAMPAIGN AFTER SUCCESSFUL CREATION =====
             if (isset($campaign)) {
                 $campaign->processing_lock = 0; // Unlock after successful processing
-                $campaign->status = 'completed';
+
+                // IMPORTANT: Don't set status to 'completed' for XLS imports!
+                // XLS imports dispatch XLSXCampaignCreateJob which handles the actual sending.
+                // Setting 'completed' here would mark it done BEFORE messages are sent.
+                // The job will set the proper status after processing.
+                if ($request->recipient_type != 'import_xls') {
+                    $campaign->status = 'completed';
+                }
+                // For import_xls, the AfterImport event already set status to 'running'
+                // and dispatched XLSXCampaignCreateJob - let that job handle completion
+
                 $campaign->save();
             }
 

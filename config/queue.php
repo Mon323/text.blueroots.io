@@ -62,7 +62,7 @@ return [
             'driver' => 'redis',
             'connection' => 'default',
             'queue' => env('REDIS_QUEUE', 'default'),
-            'retry_after' => 90,
+            'retry_after' => 1900, // 31+ minutes to handle large Excel imports (LargeExcelImportJob timeout is 1800s)
             'block_for' => null,
         ],
 

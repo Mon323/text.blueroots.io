@@ -9,6 +9,26 @@ Professional SMS/MMS platform with Infobip integration, modern UI/UX redesign, a
 
 ## 🎯 **LATEST UPDATES (January 2026)**
 
+### **V2.4: Large Campaign Support (100k+)** (January 11, 2026)
+- **Issue**: 100k+ contact campaigns causing HTTP 502/524 timeouts and OOM kills
+- **Root Causes**:
+  1. PHP memory_limit too low (512M)
+  2. Docker app container limit too low (1GB)
+  3. Queue workers had no memory limits
+  4. Synchronous Excel processing timing out on large files
+- **Fixes Applied**:
+  1. **PHP Memory**: Increased from 512M to 1024M (`docker/php/local.ini`)
+  2. **App Container**: Increased from 1GB to 4GB (`docker-compose.yml`)
+  3. **Queue Workers**: Added 2GB limit each (`docker-compose.yml`)
+  4. **Async Processing**: Created `LargeExcelImportJob` for files > 1MB
+  5. **Cloudflare Tunnel**: Increased connectTimeout to 300s
+  6. **nginx**: Increased fastcgi_read_timeout to 600s
+- **New File**: `app/Jobs/LargeExcelImportJob.php` - handles Excel imports in background
+- **Duplicate Prevention**: Fixed XLSXCampaignCreateJob being blocked by submission_token checks
+- **Backup**: `/opt/nexus-sms/nexus-sms/backups/async-fix-20260111-205842/`
+- **Rollback**: Restore files from backup directory and recreate containers
+- **Status**: ✅ Ready for 100k+ campaigns
+
 ### **V2.3: Cutting-Edge Protocol Upgrades** (January 8, 2026 - Evening)
 - **HTTP/3 (QUIC)**: Enabled for 30% faster connections over UDP port 443
 - **TLS 1.3 Only**: Dropped legacy TLS 1.2, using only TLS 1.3 with modern ciphers

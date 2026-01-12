@@ -25,9 +25,9 @@ services:
     deploy:
       resources:
         limits:
-          memory: 1G
+          memory: 4G
         reservations:
-          memory: 512M
+          memory: 1G
 
   webserver:
     image: nginx:mainline-alpine3.23
@@ -103,6 +103,12 @@ services:
       - redis
       - app
       - database
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+        reservations:
+          memory: 512M
 
   # Pandas Microservice for Smart Import (V2.2)
   pandas-microservice:
