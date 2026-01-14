@@ -1373,7 +1373,7 @@
                         <i class="fas fa-eye"></i>
                         View
                     </a>
-                    <a href="/customer/campaign/export/${campaign.id}" class="campaign-action-btn campaign-action-btn-primary">
+                    <a href="/campaign/export/${campaign.id}" class="campaign-action-btn campaign-action-btn-primary">
                         <i class="fas fa-download"></i>
                         Export
                     </a>
@@ -1592,7 +1592,7 @@
                 // Update title
                 if (titleEl) titleEl.textContent = campaignTitle || 'Campaign Statistics';
                 if (subtitleEl) subtitleEl.textContent = `Campaign ID: ${campaignId}`;
-                if (fullReportBtn) fullReportBtn.href = `/customer/campaign/statistic/${campaignId}`;
+                if (fullReportBtn) fullReportBtn.href = `/campaign/statistic/${campaignId}`;
 
                 try {
                     // Fetch statistics directly from queue data
@@ -1635,7 +1635,7 @@
             async fetchQueueStatistics(campaignId) {
                 try {
                     const response = await $.ajax({
-                        url: '/customer/campaign/stats/' + campaignId,
+                        url: '/campaign/stats/' + campaignId,
                         type: 'GET',
                         dataType: 'json'
                     });
@@ -1675,7 +1675,7 @@
             async fetchLinkTracking(campaignId) {
                 try {
                     const response = await $.ajax({
-                        url: '/customer/campaign/overview/' + campaignId,
+                        url: '/campaign/overview/' + campaignId,
                         type: 'GET',
                         dataType: 'html'
                     });
