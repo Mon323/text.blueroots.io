@@ -46,7 +46,8 @@ services:
       - ./storage/logs/nginx:/var/log/nginx
       - /etc/letsencrypt:/etc/letsencrypt:ro
     networks:
-      - nexus-sms-prod-network
+      nexus-sms-prod-network:
+        ipv4_address: 172.20.0.20
     depends_on:
       app:
         condition: service_healthy
