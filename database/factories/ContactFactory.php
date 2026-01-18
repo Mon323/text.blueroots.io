@@ -20,6 +20,7 @@ class ContactFactory extends Factory
             'email' => $this->faker->optional()->safeEmail(),
             'company' => $this->faker->optional()->company(),
             'unique_id' => $this->faker->unique()->uuid(),
+            'label_id' => 0,
         ];
     }
 }

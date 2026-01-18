@@ -11,8 +11,10 @@ class Campaign extends Model
     protected $casts = [
         'start_date' => 'datetime:Y-m-d',
         'end_date' => 'datetime:Y-m-d',
+        'test_expires_at' => 'datetime',
+        'is_test_data' => 'boolean',
     ];
-    protected $fillable=['title', 'start_date', 'end_date', 'start_time','is_dynamic','is_dlt', 'end_time', 'status', 'import_fail_message', 'response_count', 'response_rate', 'last_response_at'];
+    protected $fillable=['title', 'start_date', 'end_date', 'start_time','is_dynamic','is_dlt', 'end_time', 'status', 'import_fail_message', 'response_count', 'response_rate', 'last_response_at', 'is_test_data', 'test_expires_at', 'customer_id', 'message_body', 'from_number', 'to_number', 'message_send_rate'];
 
     public function sms_queue(){
         return $this->hasMany(SmsQueue::class);

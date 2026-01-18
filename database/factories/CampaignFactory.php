@@ -15,9 +15,15 @@ class CampaignFactory extends Factory
         return [
             'customer_id' => Customer::factory(),
             'title' => $this->faker->sentence(3),
-            'message' => $this->faker->paragraph(),
-            'status' => $this->faker->randomElement(['pending', 'running', 'completed', 'paused']),
-            'schedule_type' => 'immediate',
+            'message_body' => $this->faker->paragraph(),
+            'status' => $this->faker->randomElement(['importing', 'running', 'completed', 'paused']),
+            'from_number' => $this->faker->phoneNumber(),
+            'to_number' => json_encode([$this->faker->phoneNumber()]),
+            'start_date' => now()->format('Y-m-d'),
+            'end_date' => now()->addDays(7)->format('Y-m-d'),
+            'start_time' => '09:00',
+            'end_time' => '17:00',
+            'message_send_rate' => 100,
         ];
     }
 }

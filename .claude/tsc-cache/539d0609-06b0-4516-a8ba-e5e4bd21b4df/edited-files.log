@@ -1,0 +1,4 @@
+1768491245:/opt/nexus-sms/nexus-sms/docker-compose.yml:root
+1768491287:/opt/nexus-sms/nexus-sms/app/Services/E2E/BrowserController.php:app
+1768491311:/opt/nexus-sms/nexus-sms/app/Console/Commands/E2ESetupCheck.php:app
+1768491329:/opt/nexus-sms/nexus-sms/app/Console/Commands/E2ESetupCheck.php:app

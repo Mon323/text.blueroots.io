@@ -13,6 +13,7 @@ class CustomerFactory extends Factory
     public function definition()
     {
         return [
+            'admin_id' => 1,
             'first_name' => $this->faker->firstName(),
             'last_name' => $this->faker->lastName(),
             'email' => $this->faker->unique()->safeEmail(),
@@ -20,7 +21,8 @@ class CustomerFactory extends Factory
             'password' => bcrypt('password'), // password
             'remember_token' => Str::random(10),
             'status' => 'active',
-            'type' => 'customer',
+            'type' => 'normal',
+            'added_by' => 'admin',
         ];
     }
 }

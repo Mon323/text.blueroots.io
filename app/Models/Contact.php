@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class Contact extends Model
 {
     use HasFactory;
-    protected $fillable=['number','unique_id','first_name','customer_id','last_name','email','company','email_notification','address','zip_code','city','state','note','label_id','contact_dial_code','unique_random_number'];
+    protected $fillable=['number','unique_id','first_name','customer_id','last_name','email','company','email_notification','address','zip_code','city','state','note','label_id','contact_dial_code','unique_random_number','is_test_data','test_expires_at'];
 
    public function getFullNameAttribute(){
        $firstName = trim($this->first_name ?? '');

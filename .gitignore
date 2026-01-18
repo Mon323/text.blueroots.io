@@ -73,3 +73,6 @@ public/client
 # Temporary files
 /storage/app/temp/*
 !/storage/app/temp/.gitkeep
+
+# E2E Test Configuration
+tests/e2e.config.json

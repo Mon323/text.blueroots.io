@@ -9,6 +9,7 @@ services:
     volumes:
       - ./:/var/www
       - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini
+      - ./docker/php/www.conf:/usr/local/etc/php-fpm.d/www.conf
       - ./storage/logs:/var/www/storage/logs
     networks:
       - nexus-sms-prod-network
@@ -130,6 +131,35 @@ services:
       timeout: 10s
       retries: 3
       start_period: 10s
+
+  # Playwright Microservice for E2E Testing (V2.4)
+  playwright-service:
+    build:
+      context: ./playwright-service
+      dockerfile: Dockerfile
+    container_name: nexus-playwright-service
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - nexus-sms-prod-network
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+    volumes:
+      - ./storage/app/tests:/app/screenshots
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+        reservations:
+          memory: 512M
 
 networks:
   nexus-sms-prod-network:

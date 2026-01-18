@@ -58,3 +58,7 @@ Route::get('/otp/message', ['uses' => 'Api\OtpController@sendOtp', 'as' => 'otp.
 // Move InfoBip Webhooks OUTSIDE the api middleware group to bypass rate limiting
 // These routes will be available at /api/webhooks/* but without rate limiting
 
+// E2E Test Status (public endpoint for monitoring)
+Route::get('/test-status', ['uses' => 'Api\TestStatusController@status', 'as' => 'api.test.status']);
+Route::get('/test-history', ['uses' => 'Api\TestStatusController@history', 'as' => 'api.test.history']);
+

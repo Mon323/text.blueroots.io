@@ -1,0 +1,33 @@
+{
+  "base_url": "https://text.blueroots.io",
+  "test_account": {
+    "email": "YOUR_TEST_EMAIL",
+    "password": "YOUR_TEST_PASSWORD",
+    "customer_id": 0
+  },
+  "test_phones": [
+    "+1234567890",
+    "+1234567891"
+  ],
+  "alerts": {
+    "email_recipients": ["admin@example.com"],
+    "email_from": "tests@text.blueroots.io"
+  },
+  "timeouts": {
+    "queue_processing_max": 300,
+    "queue_polling_interval": 10,
+    "dlr_wait_max": 120,
+    "page_load": 30
+  },
+  "execution": {
+    "parallel": false,
+    "headless": true,
+    "screenshot_on_failure": true,
+    "full_trace": true
+  },
+  "cleanup": {
+    "enabled": true,
+    "ttl_hours": 24,
+    "artifact_retention_days": 7
+  }
+}

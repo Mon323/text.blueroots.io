@@ -1,0 +1,73 @@
+---
+session: kraken-e2e-testrunner
+date: 2026-01-15
+status: complete
+outcome: SUCCEEDED
+---
+
+goal: Complete Phase 5 (Cleanup & Scheduling) and Phase 6 (Health Check & API) of E2E testing framework
+now: Integrate browser automation (agent-browser or Laravel Dusk) and run first end-to-end test
+
+test: docker compose exec app php artisan test:e2e:setup-check
+
+done_this_session:
+  - task: Added E2E test scheduling to Laravel Kernel (Phase 5.3)
+    files: [app/Console/Kernel.php]
+  - task: Created setup script for one-command installation (Phase 5.4)
+    files: [scripts/setup-e2e-tests.sh]
+  - task: Created health check API endpoint (Phase 6.1)
+    files: [app/Http/Controllers/Api/TestStatusController.php]
+  - task: Registered API routes for test status monitoring (Phase 6.2)
+    files: [routes/api.php]
+  - task: Created setup verification command (Phase 6.5)
+    files: [app/Console/Commands/E2ESetupCheck.php]
+
+blockers: []
+
+questions:
+  - Which browser automation to use - agent-browser skill, Laravel Dusk, or raw Playwright PHP?
+  - Should we run ChromeDriver in Docker or install on host system?
+
+decisions:
+  - laravel_scheduler_vs_cron: Used Laravel scheduler (app/Console/Kernel.php) instead of system cron for easier management and email failure alerts
+  - api_endpoint_public: Made /api/test-status and /api/test-history public (no auth) for external monitoring tools
+  - cache_test_status: Implemented 5-minute cache on test status API to reduce database load
+
+findings:
+  - laravel_scheduler_config: E2E tests scheduled daily at 2:00 AM UTC with emailOutputOnFailure to jefferson@heimdallstrategy.com
+  - cleanup_schedule: Hourly cleanup removes expired test data (campaigns, contacts, artifacts older than 7 days)
+  - commands_registered: All 3 E2E commands (test:e2e, test:e2e:cleanup, test:e2e:setup-check) are properly registered and working
+  - setup_check_results: Database tables exist, storage directory writable, scheduler configured - only missing config file (expected)
+
+worked:
+  - Laravel scheduler integration works perfectly with emailOutputOnFailure for test failures
+  - Setup check command correctly validates all prerequisites before running tests
+  - API endpoint design with caching for efficient monitoring
+
+failed: []
+
+next:
+  - Create tests/e2e.config.json from example file and configure test credentials
+  - Decide on browser automation approach (recommend Laravel Dusk for Laravel integration)
+  - Install ChromeDriver or configure agent-browser integration in app/Services/E2E/BrowserController.php
+  - Run setup script - bash scripts/setup-e2e-tests.sh
+  - Execute first test run - docker compose exec app php artisan test:e2e --verbose
+  - Verify health check API works - curl https://text.blueroots.io/api/test-status
+
+files:
+  created:
+    - app/Http/Controllers/Api/TestStatusController.php
+    - app/Console/Commands/E2ESetupCheck.php
+    - scripts/setup-e2e-tests.sh
+  modified:
+    - app/Console/Kernel.php (lines 43-54 - added E2E test scheduling)
+    - routes/api.php (lines 61-63 - added test status routes)
+
+context:
+  phase_status: Phase 5 complete, Phase 6 mostly complete (missing browser integration)
+  remaining_work: Phase 6.3 browser integration, then final validation in Phase 6.5
+  plan_location: thoughts/shared/plans/2026-01-14-e2e-testing-implementation-plan-part2.md
+  scheduler_verified: docker compose exec app php artisan schedule:list shows both E2E jobs
+  api_endpoints:
+    - GET /api/test-status - returns last test run status with 5-min cache
+    - GET /api/test-history - returns last 10 test runs

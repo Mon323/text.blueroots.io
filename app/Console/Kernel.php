@@ -44,6 +44,17 @@ class Kernel extends ConsoleKernel
         // Clean up stuck campaigns every 30 minutes
         $schedule->command('campaigns:cleanup-stuck')->everyThirtyMinutes();
 
+        // E2E Tests - Daily at 2:00 AM UTC
+        $schedule->command('test:e2e --scheduled')
+            ->dailyAt('02:00')
+            ->emailOutputOnFailure(config('services.e2e.alert_email', 'jefferson@heimdallstrategy.com'))
+            ->appendOutputTo(storage_path('logs/e2e-scheduled.log'));
+
+        // E2E Cleanup - Hourly
+        $schedule->command('test:e2e:cleanup')
+            ->hourly()
+            ->appendOutputTo(storage_path('logs/e2e-cleanup.log'));
+
         // $schedule->command('inspire')->hourly();
     }
 

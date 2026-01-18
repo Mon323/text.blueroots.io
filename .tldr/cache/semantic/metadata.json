@@ -1,0 +1,202 @@
+{
+  "units": [
+    {
+      "name": "fuzzy_match_column",
+      "qualified_name": "pandas-microservice.app.py.fuzzy_match_column",
+      "file": "pandas-microservice/app.py",
+      "line": 83,
+      "language": "python",
+      "unit_type": "function",
+      "signature": "def fuzzy_match_column(column_name: str, patterns: List[str]) -> float",
+      "docstring": "Calculate fuzzy match confidence between column name and patterns\nReturns confidence score 0.0 to 1.0",
+      "calls": [],
+      "called_by": [
+        "analyze_csv"
+      ],
+      "cfg_summary": "complexity:4, blocks:10",
+      "dfg_summary": "vars:8, def-use chains:7",
+      "dependencies": "fastapi, fastapi.responses, pydantic, typing, pandas",
+      "code_preview": "def fuzzy_match_column(column_name: str, patterns: List[str]) -> float:\n    \"\"\"\n    Calculate fuzzy match confidence between column name and patterns\n    Returns confidence score 0.0 to 1.0\n    \"\"\"\n    column_clean = column_name.lower().strip().replace('_', ' ').replace('-', ' ')\n\n    best_match = 0.0\n    for pattern in patterns:\n        # Exact match"
+    },
+    {
+      "name": "detect_phone_number",
+      "qualified_name": "pandas-microservice.app.py.detect_phone_number",
+      "file": "pandas-microservice/app.py",
+      "line": 107,
+      "language": "python",
+      "unit_type": "function",
+      "signature": "def detect_phone_number(value: str) -> bool",
+      "docstring": "Check if value looks like a phone number",
+      "calls": [],
+      "called_by": [
+        "analyze_column_content"
+      ],
+      "cfg_summary": "complexity:3, blocks:8",
+      "dfg_summary": "vars:6, def-use chains:4",
+      "dependencies": "fastapi, fastapi.responses, pydantic, typing, pandas",
+      "code_preview": "def detect_phone_number(value: str) -> bool:\n    \"\"\"Check if value looks like a phone number\"\"\"\n    if pd.isna(value) or not isinstance(value, str):\n        return False\n\n    # Remove common separators\n    cleaned = re.sub(r'[\\s\\-\\(\\)\\.]', '', str(value))\n\n    # Check if it's mostly digits and appropriate length\n    if re.match(r'^[\\+]?[0-9]{10,15}$', cleaned):"
+    },
+    {
+      "name": "detect_email",
+      "qualified_name": "pandas-microservice.app.py.detect_email",
+      "file": "pandas-microservice/app.py",
+      "line": 122,
+      "language": "python",
+      "unit_type": "function",
+      "signature": "def detect_email(value: str) -> bool",
+      "docstring": "Check if value looks like an email",
+      "calls": [],
+      "called_by": [
+        "normalize_csv",
+        "analyze_column_content"
+      ],
+      "cfg_summary": "complexity:2, blocks:5",
+      "dfg_summary": "vars:7, def-use chains:4",
+      "dependencies": "fastapi, fastapi.responses, pydantic, typing, pandas",
+      "code_preview": "def detect_email(value: str) -> bool:\n    \"\"\"Check if value looks like an email\"\"\"\n    if pd.isna(value) or not isinstance(value, str):\n        return False\n\n    email_pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$'"
+    },
+    {
+      "name": "analyze_column_content",
+      "qualified_name": "pandas-microservice.app.py.analyze_column_content",
+      "file": "pandas-microservice/app.py",
+      "line": 131,
+      "language": "python",
+      "unit_type": "function",
+      "signature": "def analyze_column_content(series: pd.Series) -> Dict[str, Any]",
+      "docstring": "Analyze column content to help with mapping",
+      "calls": [
+        "detect_phone_number",
+        "detect_email"
+      ],
+      "called_by": [
+        "analyze_csv"
+      ],
+      "cfg_summary": "complexity:1, blocks:2",
+      "dfg_summary": "vars:9, def-use chains:4",
+      "dependencies": "fastapi, fastapi.responses, pydantic, typing, pandas",
+      "code_preview": "def analyze_column_content(series: pd.Series) -> Dict[str, Any]:\n    \"\"\"Analyze column content to help with mapping\"\"\"\n    sample_values = series.dropna().head(5).astype(str).tolist()\n\n    # Check content type\n    phone_count = sum(detect_phone_number(val) for val in series.dropna().head(20))\n    email_count = sum(detect_email(val) for val in series.dropna().head(20))\n\n    return {\n        'sample_values': sample_values,"
+    },
+    {
+      "name": "root",
+      "qualified_name": "pandas-microservice.app.py.root",
+      "file": "pandas-microservice/app.py",
+      "line": 149,
+      "language": "python",
+      "unit_type": "function",
+      "signature": "def root()",
+      "docstring": "Health check endpoint",
+      "calls": [],
+      "called_by": [],
+      "cfg_summary": "complexity:1, blocks:2",
+      "dfg_summary": "vars:0, def-use chains:0",
+      "dependencies": "fastapi, fastapi.responses, pydantic, typing, pandas",
+      "code_preview": "async def root():\n    \"\"\"Health check endpoint\"\"\"\n    return {\n        \"service\": \"Pandas Microservice\",\n        \"status\": \"healthy\",\n        \"version\": \"1.0.0\""
+    },
+    {
+      "name": "analyze_csv",
+      "qualified_name": "pandas-microservice.app.py.analyze_csv",
+      "file": "pandas-microservice/app.py",
+      "line": 159,
+      "language": "python",
+      "unit_type": "function",
+      "signature": "def analyze_csv(file: UploadFile)",
+      "docstring": "Analyze CSV file and detect column mappings",
+      "calls": [
+        "fuzzy_match_column",
+        "ColumnMapping",
+        "AnalysisResult",
+        "analyze_column_content"
+      ],
+      "called_by": [],
+      "cfg_summary": "complexity:12, blocks:28",
+      "dfg_summary": "vars:34, def-use chains:58",
+      "dependencies": "fastapi, fastapi.responses, pydantic, typing, pandas",
+      "code_preview": "async def analyze_csv(file: UploadFile = File(...)):\n    \"\"\"\n    Analyze CSV file and detect column mappings\n    \"\"\"\n    try:\n        # Read CSV file\n        contents = await file.read()\n\n        # Try different encodings\n        encodings = ['utf-8', 'latin-1', 'iso-8859-1', 'cp1252']"
+    },
+    {
+      "name": "normalize_csv",
+      "qualified_name": "pandas-microservice.app.py.normalize_csv",
+      "file": "pandas-microservice/app.py",
+      "line": 249,
+      "language": "python",
+      "unit_type": "function",
+      "signature": "def normalize_csv(file: UploadFile, phone_column: str, first_name_column: str, last_name_column: str, full_name_column: str, email_column: str)",
+      "docstring": "Normalize CSV data into standard contact format",
+      "calls": [
+        "detect_email"
+      ],
+      "called_by": [],
+      "cfg_summary": "complexity:20, blocks:47",
+      "dfg_summary": "vars:36, def-use chains:57",
+      "dependencies": "fastapi, fastapi.responses, pydantic, typing, pandas",
+      "code_preview": "async def normalize_csv(\n    file: UploadFile = File(...),\n    phone_column: str = None,\n    first_name_column: str = None,\n    last_name_column: str = None,\n    full_name_column: str = None,\n    email_column: str = None\n):\n    \"\"\"\n    Normalize CSV data into standard contact format"
+    },
+    {
+      "name": "health",
+      "qualified_name": "pandas-microservice.app.py.health",
+      "file": "pandas-microservice/app.py",
+      "line": 370,
+      "language": "python",
+      "unit_type": "function",
+      "signature": "def health()",
+      "docstring": "Health check for container orchestration",
+      "calls": [],
+      "called_by": [],
+      "cfg_summary": "complexity:1, blocks:2",
+      "dfg_summary": "vars:0, def-use chains:0",
+      "dependencies": "fastapi, fastapi.responses, pydantic, typing, pandas",
+      "code_preview": "async def health():\n    \"\"\"Health check for container orchestration\"\"\""
+    },
+    {
+      "name": "ColumnMapping",
+      "qualified_name": "pandas-microservice.app.py.ColumnMapping",
+      "file": "pandas-microservice/app.py",
+      "line": 28,
+      "language": "python",
+      "unit_type": "class",
+      "signature": "class ColumnMapping",
+      "docstring": "",
+      "calls": [],
+      "called_by": [],
+      "cfg_summary": "",
+      "dfg_summary": "",
+      "dependencies": "fastapi, fastapi.responses, pydantic, typing, pandas",
+      "code_preview": ""
+    },
+    {
+      "name": "AnalysisResult",
+      "qualified_name": "pandas-microservice.app.py.AnalysisResult",
+      "file": "pandas-microservice/app.py",
+      "line": 36,
+      "language": "python",
+      "unit_type": "class",
+      "signature": "class AnalysisResult",
+      "docstring": "",
+      "calls": [],
+      "called_by": [],
+      "cfg_summary": "",
+      "dfg_summary": "",
+      "dependencies": "fastapi, fastapi.responses, pydantic, typing, pandas",
+      "code_preview": ""
+    },
+    {
+      "name": "NormalizedData",
+      "qualified_name": "pandas-microservice.app.py.NormalizedData",
+      "file": "pandas-microservice/app.py",
+      "line": 48,
+      "language": "python",
+      "unit_type": "class",
+      "signature": "class NormalizedData",
+      "docstring": "",
+      "calls": [],
+      "called_by": [],
+      "cfg_summary": "",
+      "dfg_summary": "",
+      "dependencies": "fastapi, fastapi.responses, pydantic, typing, pandas",
+      "code_preview": ""
+    }
+  ],
+  "model": "BAAI/bge-large-en-v1.5",
+  "dimension": 1024,
+  "count": 11
+}
