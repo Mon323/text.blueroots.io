@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
 use App\Jobs\SendSms;
 use App\Models\SmsQueue;
+use App\Services\CustomerQueueRouter;
 use Carbon\Carbon;
 
 class AutoReplyService
@@ -211,7 +212,10 @@ class AutoReplyService
             // Dispatch job to send the auto-reply
             $queueMessage = \App\Models\SmsQueue::find($queueId);
             if ($queueMessage) {
-                SendSms::dispatch($queueMessage, $rule->message_type ?? 'sms');
+                $queueType = CustomerQueueRouter::inferQueueType($queueMessage->message_files ?? null);
+                CustomerQueueRouter::registerQueue($customerId, $queueType);
+                SendSms::dispatch($queueMessage, $rule->message_type ?? 'sms')
+                    ->onQueue(CustomerQueueRouter::getQueue($customerId, $queueType));
             } else {
                 Log::error('Failed to retrieve queue message for auto-reply', [
                     'queue_id' => $queueId,

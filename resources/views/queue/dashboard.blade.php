@@ -253,6 +253,30 @@
             font-size: 14px;
             margin-left: auto;
         }
+        .queue-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        .queue-table th,
+        .queue-table td {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            text-align: left;
+        }
+        .queue-table th {
+            background: #f8f9fa;
+            position: sticky;
+            top: 0;
+        }
+        .queue-note {
+            margin-top: 10px;
+            padding: 8px 10px;
+            background: #eef5ff;
+            border-radius: 4px;
+            font-size: 13px;
+            color: #355070;
+        }
 
         @media (max-width: 768px) {
             .stats-grid {
@@ -395,6 +419,32 @@
         </div>
     </div>
 
+    <!-- Per-Customer Queues (Fair Queue Mode) -->
+    <div class="section" id="per-customer-queues-section" style="display: none;">
+        <h3>Per-Customer Queues</h3>
+        <div style="overflow: auto;">
+            <table class="queue-table">
+                <thead>
+                    <tr>
+                        <th>Customer</th>
+                        <th>Queue</th>
+                        <th>Pending</th>
+                        <th>Ready</th>
+                        <th>Delayed</th>
+                        <th>Reserved</th>
+                        <th>Last Activity</th>
+                    </tr>
+                </thead>
+                <tbody id="per-customer-queue-list">
+                    <tr>
+                        <td colspan="7" style="text-align: center; color: #999;">Loading...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="queue-note">Fair queue mode is active. Each customer has its own queue and is processed round-robin.</div>
+    </div>
+
     <!-- Recent Activity -->
     <div class="section">
         <h3>🔍 Recent Activity</h3>
@@ -506,6 +556,9 @@
 
                     // Reset countdown
                     countdown = 30;
+
+                    // Update per-customer queues (fair queue mode)
+                    updatePerCustomerQueues();
                 })
                 .catch(error => {
                     console.error('Error updating dashboard:', error);
@@ -610,6 +663,53 @@
             } else {
                 info.textContent = 'Showing: All Customers';
             }
+        }
+
+        function updatePerCustomerQueues() {
+            fetch('{{ route("queue.api.per-customer-queues") }}')
+                .then(response => response.json())
+                .then(data => {
+                    const section = document.getElementById('per-customer-queues-section');
+                    const tbody = document.getElementById('per-customer-queue-list');
+
+                    if (!data || data.mode !== 'fair_queue') {
+                        section.style.display = 'none';
+                        return;
+                    }
+
+                    section.style.display = 'block';
+
+                    const queues = data.queues || {};
+                    const keys = Object.keys(queues);
+
+                    if (keys.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: #999;">No active customer queues</td></tr>';
+                        return;
+                    }
+
+                    let rows = '';
+                    for (let i = 0; i < keys.length; i++) {
+                        const stat = queues[keys[i]];
+                        const name = stat.customer_name || ('Customer #' + stat.customer_id);
+                        const email = stat.customer_email ? `<br><small style="color:#666;">${stat.customer_email}</small>` : '';
+                        rows += `
+                            <tr>
+                                <td><strong>${name}</strong>${email}</td>
+                                <td style="font-family: monospace;">${stat.queue_name}</td>
+                                <td style="text-align: center;"><strong>${stat.pending_jobs}</strong></td>
+                                <td style="text-align: center;">${stat.ready_jobs}</td>
+                                <td style="text-align: center;">${stat.delayed_jobs}</td>
+                                <td style="text-align: center;">${stat.reserved_jobs}</td>
+                                <td style="text-align: center; font-size: 12px; color: #666;">${stat.last_activity || 'N/A'}</td>
+                            </tr>
+                        `;
+                    }
+
+                    tbody.innerHTML = rows;
+                })
+                .catch(error => {
+                    console.error('Error loading per-customer queues:', error);
+                });
         }
 
         // Initial load

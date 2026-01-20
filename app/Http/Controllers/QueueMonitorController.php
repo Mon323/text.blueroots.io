@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use App\Services\CustomerQueueRouter;
 
 class QueueMonitorController extends Controller
 {
@@ -50,6 +51,7 @@ class QueueMonitorController extends Controller
             'recent_activity' => $this->getRecentActivity(),
             'duplicate_alerts' => $this->getDuplicateAlerts(),
             'customer_stats' => $this->getCustomerStats(),
+            'queue_mode' => $this->getQueueMode(),
             'timestamp' => now()->format('Y-m-d H:i:s')
         ]);
     }
@@ -140,6 +142,61 @@ class QueueMonitorController extends Controller
             'configuration_status' => $workerInfo['config_status'],
             'health' => $workerInfo['health']
         ];
+    }
+
+    private function getQueueMode()
+    {
+        if (class_exists(CustomerQueueRouter::class)) {
+            return 'fair_queue';
+        }
+
+        return 'legacy';
+    }
+
+    public function getPerCustomerQueues()
+    {
+        if (!$this->checkAccess()) {
+            return response()->json(['error' => 'Unauthorized'], 401);
+        }
+
+        if (!class_exists(CustomerQueueRouter::class)) {
+            return response()->json([
+                'mode' => 'legacy',
+                'queues' => []
+            ]);
+        }
+
+        $stats = CustomerQueueRouter::getQueueStats();
+        $customerIds = [];
+
+        foreach ($stats as $stat) {
+            if (!empty($stat['customer_id'])) {
+                $customerIds[] = (int) $stat['customer_id'];
+            }
+        }
+
+        $customerIds = array_values(array_unique($customerIds));
+        $customers = [];
+
+        if (!empty($customerIds)) {
+            $customers = DB::table('customers')
+                ->whereIn('id', $customerIds)
+                ->select('id', 'first_name', 'last_name', 'email')
+                ->get()
+                ->keyBy('id');
+        }
+
+        foreach ($stats as $queueName => $stat) {
+            $customer = $customers[$stat['customer_id']] ?? null;
+            $name = $customer ? trim(($customer->first_name ?? '') . ' ' . ($customer->last_name ?? '')) : null;
+            $stats[$queueName]['customer_name'] = $name ?: ($customer->email ?? null);
+            $stats[$queueName]['customer_email'] = $customer->email ?? null;
+        }
+
+        return response()->json([
+            'mode' => 'fair_queue',
+            'queues' => $stats
+        ]);
     }
 
     private function getQueueWorkerDetails()

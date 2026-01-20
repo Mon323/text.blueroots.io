@@ -25,6 +25,7 @@ Route::group(['prefix' => 'queue-status'], function () {
     Route::get('/api/stats', [\App\Http\Controllers\QueueMonitorController::class, 'getStats'])->name('queue.api.stats');
     Route::get('/api/customers', [\App\Http\Controllers\QueueMonitorController::class, 'getCustomerList'])->name('queue.api.customers');
     Route::get('/api/customer-stats', [\App\Http\Controllers\QueueMonitorController::class, 'getCustomerFilteredStats'])->name('queue.api.customer-stats');
+    Route::get('/api/per-customer-queues', [\App\Http\Controllers\QueueMonitorController::class, 'getPerCustomerQueues'])->name('queue.api.per-customer-queues');
     Route::post('/logout', [\App\Http\Controllers\QueueMonitorController::class, 'logout'])->name('queue.logout');
 });
 

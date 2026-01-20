@@ -253,12 +253,17 @@ class Infobip
                 'messages' => [$messageContent]
             ];
 
+            $speedLimitPerMinute = (int) config('services.infobip.sending_speed_limit_per_minute', 600);
+            if ($speedLimitPerMinute < 1) {
+                $speedLimitPerMinute = 600;
+            }
+
             // Add speed control for both SMS v3 and MMS v2
             if (!empty($this->mms_files)) {
                 // MMS v2 - conservative speed processing
                 $parameters['options'] = [
                     'sendingSpeedLimit' => [
-                        'amount' => 600,         // Conservative 600 MMS per minute
+                        'amount' => $speedLimitPerMinute,
                         'timeUnit' => 'MINUTE'
                     ]
                 ];
@@ -266,7 +271,7 @@ class Infobip
                 // SMS v3 - conservative speed processing
                 $parameters['options'] = [
                     'sendingSpeedLimit' => [
-                        'amount' => 600,         // Conservative 600 SMS per minute
+                        'amount' => $speedLimitPerMinute,
                         'timeUnit' => 'MINUTE'
                     ]
                 ];
@@ -895,12 +900,17 @@ class Infobip
                 ];
             }
 
+            $speedLimitPerMinute = (int) config('services.infobip.sending_speed_limit_per_minute', 600);
+            if ($speedLimitPerMinute < 1) {
+                $speedLimitPerMinute = 600;
+            }
+
             // Build parameters with speed control
             $parameters = [
                 'messages' => [$messageContent],
                 'options' => [
                     'sendingSpeedLimit' => [
-                        'amount' => 600, // Conservative 600/minute
+                        'amount' => $speedLimitPerMinute,
                         'timeUnit' => 'MINUTE'
                     ]
                 ]

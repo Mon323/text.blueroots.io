@@ -10,6 +10,7 @@ use App\Models\Contact;
 use App\Models\ContactGroup;
 use App\Models\Group;
 use App\Models\Label;
+use App\Services\CustomerQueueRouter;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -263,7 +264,11 @@ class CampaignContactsImport implements ToCollection, WithHeadingRow, SkipsOnErr
 
                 // Get gateway ID from first message for bulk processing
                 $gatewayId = $pendingSms->first()->dynamic_gateway_id ?? 1;
-                \App\Jobs\BatchSendSms::dispatch($smsIds, $gatewayId, 'sent', 1000);
+                $customerId = $pendingSms->first()->customer_id ?? $this->auth_user->id;
+                $queueType = CustomerQueueRouter::inferQueueType($pendingSms->first()->message_files ?? null);
+                CustomerQueueRouter::registerQueue($customerId, $queueType);
+                \App\Jobs\BatchSendSms::dispatch($smsIds, $gatewayId, 'sent', 1000)
+                    ->onQueue(CustomerQueueRouter::getQueue($customerId, $queueType));
             }
             
             Log::info('Processed pending SMS as fallback', ['campaign_id' => $this->campaign_id, 'count' => $pendingSms->count()]);

@@ -8,6 +8,7 @@ use App\Models\ConversationThread;
 use App\Models\DynamicGateway;
 use App\Models\MessageLog;
 use App\Models\SmsQueue;
+use App\Services\CustomerQueueRouter;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -52,6 +53,16 @@ class SendSms implements ShouldQueue
         $this->from_type = $message->from_type;
         $this->message_files = $message->message_files ? json_decode($message->message_files) : [];
         $this->message = $message;
+
+        // Ensure per-customer queues are used even when dispatchers don't specify onQueue().
+        // This keeps campaign concurrency fair across customers without touching duplicate prevention or gateway logic.
+        try {
+            $queueType = CustomerQueueRouter::inferQueueType($message->message_files ?? null);
+            CustomerQueueRouter::registerQueue((int) $this->customer_id, $queueType);
+            $this->onQueue(CustomerQueueRouter::getQueue((int) $this->customer_id, $queueType));
+        } catch (\Throwable $e) {
+            // If Redis isn't available during dispatch, fall back to the configured default queue.
+        }
     }
 
     /**
@@ -134,6 +145,7 @@ class SendSms implements ShouldQueue
                 'dynamic_gateway_id' => $this->dynamic_gateway_id,
                 'customer_id' => $this->customer_id,
                 'message_id' => $this->message_id,
+                'laravel_queue' => $this->queue ?? null,
                 'to' => $to,
                 'from' => $from,
                 'sms_type' => $this->sms_type

@@ -14,6 +14,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use App\Services\CustomerQueueRouter;
 
 class CampaignCreateChunk implements ShouldQueue
 {
@@ -208,7 +209,10 @@ class CampaignCreateChunk implements ShouldQueue
                         ]);
 
                         foreach ($createdEntries as $queueEntry) {
-                            \App\Jobs\SendSms::dispatch($queueEntry, 'sms')->onQueue('sms');
+                            $queueType = CustomerQueueRouter::inferQueueType($queueEntry->message_files ?? null);
+                            CustomerQueueRouter::registerQueue($this->user->id, $queueType);
+                            \App\Jobs\SendSms::dispatch($queueEntry, 'sms')
+                                ->onQueue(CustomerQueueRouter::getQueue($this->user->id, $queueType));
                         }
                     } else {
                         // NEW: Use BatchSendSms for TRUE bulk processing (MUCH FASTER!)
@@ -230,6 +234,13 @@ class CampaignCreateChunk implements ShouldQueue
                                 $gatewayId,  // FIXED: Use actual gateway_id from queue entries
                                 'sent',
                                 1000  // Process with 1000 recipients per API call (MAXIMUM SPEED!)
+                            )->onQueue(CustomerQueueRouter::getQueue(
+                                $this->user->id,
+                                CustomerQueueRouter::inferQueueType($final_sms_queue[0]['message_files'] ?? null)
+                            ));
+                            CustomerQueueRouter::registerQueue(
+                                $this->user->id,
+                                CustomerQueueRouter::inferQueueType($final_sms_queue[0]['message_files'] ?? null)
                             );
                         }
                     }

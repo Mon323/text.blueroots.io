@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\SmsQueue;
 use App\SmsProvider\InfobipCustom;
+use App\Services\CustomerQueueRouter;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -33,14 +34,35 @@ class BatchSendSms implements ShouldQueue
         $this->gatewayId = $gatewayId;
         $this->smsType = $smsType;
         $this->batchSize = $batchSize;
-        
-        // Set queue based on message type for better processing
-        $this->onQueue($smsType === 'mms' ? 'mms' : 'sms');
+
+        // Ensure per-customer queue routing even if dispatchers don't set onQueue().
+        // We infer MMS vs SMS from the first queue row (message_files), not from $smsType
+        // (which is often "sent"/"bulk" in this codebase).
+        try {
+            $firstId = $this->messageIds[0] ?? null;
+            if ($firstId) {
+                $row = DB::table('sms_queues')
+                    ->where('id', $firstId)
+                    ->select('customer_id', 'message_files')
+                    ->first();
+
+                if ($row && isset($row->customer_id)) {
+                    $queueType = CustomerQueueRouter::inferQueueType($row->message_files ?? null);
+                    CustomerQueueRouter::registerQueue((int) $row->customer_id, $queueType);
+                    $this->onQueue(CustomerQueueRouter::getQueue((int) $row->customer_id, $queueType));
+                }
+            }
+        } catch (\Throwable $e) {
+            // Fallback to legacy queue naming if DB/Redis isn't available during dispatch.
+            $this->onQueue('sms');
+        }
     }
 
     public function handle()
     {
-        Log::info("BatchSendSms: Processing batch of " . count($this->messageIds) . " messages");
+        Log::info("BatchSendSms: Processing batch of " . count($this->messageIds) . " messages", [
+            'laravel_queue' => $this->queue ?? null,
+        ]);
         
         try {
             // Get messages in batches to avoid memory issues

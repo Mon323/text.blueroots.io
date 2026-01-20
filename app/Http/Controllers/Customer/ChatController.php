@@ -25,6 +25,7 @@ use App\Models\WorkFlow;
 use App\Models\WorkFlowChat;
 use App\Models\WorkFlowDetail;
 use App\Jobs\SendWorkflowSMS;
+use App\Services\CustomerQueueRouter;
 class ChatController extends Controller
 {
     public function index()
@@ -1648,7 +1649,10 @@ class ChatController extends Controller
 
             // CRITICAL FIX: Actually dispatch the jobs to Redis queue for processing
             foreach ($createdMessages as $queueMessage) {
-                \App\Jobs\SendSms::dispatch($queueMessage, 'bulk');
+                $queueType = CustomerQueueRouter::inferQueueType($queueMessage->message_files ?? null);
+                CustomerQueueRouter::registerQueue($customer->id, $queueType);
+                \App\Jobs\SendSms::dispatch($queueMessage, 'bulk')
+                    ->onQueue(CustomerQueueRouter::getQueue($customer->id, $queueType));
             }
 
             DB::commit();

@@ -6,6 +6,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Jobs\SendSms;
+use App\Services\CustomerQueueRouter;
 
 class RecoverStuckImports extends Command
 {
@@ -93,7 +94,10 @@ class RecoverStuckImports extends Command
 
         foreach ($pendingSms as $sms) {
             DB::table('sms_queues')->where('id', $sms->id)->update(['status' => 'processing']);
-            SendSms::dispatch((object)$sms, 'sent');
+            $queueType = CustomerQueueRouter::inferQueueType($sms->message_files ?? null);
+            CustomerQueueRouter::registerQueue($sms->customer_id, $queueType);
+            SendSms::dispatch((object)$sms, 'sent')
+                ->onQueue(CustomerQueueRouter::getQueue($sms->customer_id, $queueType));
         }
 
         $this->info("Processed {$pendingSms->count()} pending SMS for campaign {$campaignId}");
@@ -111,7 +115,10 @@ class RecoverStuckImports extends Command
 
         foreach ($orphanedSms as $sms) {
             DB::table('sms_queues')->where('id', $sms->id)->update(['status' => 'processing']);
-            SendSms::dispatch((object)$sms, 'sent');
+            $queueType = CustomerQueueRouter::inferQueueType($sms->message_files ?? null);
+            CustomerQueueRouter::registerQueue($sms->customer_id, $queueType);
+            SendSms::dispatch((object)$sms, 'sent')
+                ->onQueue(CustomerQueueRouter::getQueue($sms->customer_id, $queueType));
         }
 
         if ($orphanedSms->count() > 0) {

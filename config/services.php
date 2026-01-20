@@ -32,6 +32,9 @@ return [
 
     'infobip' => [
         'webhook_secret' => env('INFOBIP_WEBHOOK_SECRET'),
+        // Throttling control for Infobip API requests (applies to both SMS v3 and MMS v2 payloads).
+        // Real-world throughput is still subject to Infobip + carrier 10DLC limits.
+        'sending_speed_limit_per_minute' => (int) env('INFOBIP_SENDING_SPEED_LIMIT_PER_MINUTE', 600),
     ],
 
     'cloudconvert' => [

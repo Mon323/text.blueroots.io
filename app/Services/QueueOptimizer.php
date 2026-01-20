@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
+use App\Services\CustomerQueueRouter;
 
 class QueueOptimizer
 {
@@ -42,12 +43,14 @@ class QueueOptimizer
                 $batches = $this->createBatches($group['messages'], $group);
                 
                 foreach ($batches as $batch) {
+                    $queueType = $group['message_type'] === 'mms' ? 'mms' : 'sms';
+                    CustomerQueueRouter::registerQueue($group['customer_id'], $queueType);
                     BatchSendSms::dispatch(
                         $batch,
                         $group['gateway_id'],
                         $group['message_type'],
                         $this->batchSize
-                    );
+                    )->onQueue(CustomerQueueRouter::getQueue($group['customer_id'], $queueType));
                     
                     $totalBatches++;
                     $totalMessages += count($batch);
@@ -79,19 +82,20 @@ class QueueOptimizer
      */
     protected function getPendingMessageGroups()
     {
-        $query = DB::table('sms_queues')
+            $query = DB::table('sms_queues')
             ->where('status', 'pending')
             ->where(function ($query) {
                 $query->whereNull('schedule_datetime')
                       ->orWhere('schedule_datetime', '<=', now());
             })
             ->select(
+                'customer_id',
                 'dynamic_gateway_id as gateway_id',
                 'message_files',
                 DB::raw('GROUP_CONCAT(id) as message_ids'),
                 DB::raw('COUNT(*) as message_count')
             )
-            ->groupBy('dynamic_gateway_id', 'message_files')
+            ->groupBy('customer_id', 'dynamic_gateway_id', 'message_files')
             ->orderBy('message_count', 'desc')
             ->get();
 
@@ -102,6 +106,7 @@ class QueueOptimizer
             $messageIds = explode(',', $row->message_ids);
             
             $groups[] = [
+                'customer_id' => $row->customer_id,
                 'gateway_id' => $row->gateway_id,
                 'message_type' => $messageType,
                 'message_count' => $row->message_count,

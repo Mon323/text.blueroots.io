@@ -20,6 +20,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use App\Services\CustomerQueueRouter;
 
 class ComposeController extends Controller
 {
@@ -300,7 +301,10 @@ class ComposeController extends Controller
 
             // CRITICAL FIX: Actually dispatch the jobs to Redis queue for processing
             foreach ($createdMessages as $queueMessage) {
-                \App\Jobs\SendSms::dispatch($queueMessage, 'bulk');
+                $queueType = CustomerQueueRouter::inferQueueType($queueMessage->message_files ?? null);
+                CustomerQueueRouter::registerQueue(auth('customer')->id(), $queueType);
+                \App\Jobs\SendSms::dispatch($queueMessage, 'bulk')
+                    ->onQueue(CustomerQueueRouter::getQueue(auth('customer')->id(), $queueType));
             }
 
 
