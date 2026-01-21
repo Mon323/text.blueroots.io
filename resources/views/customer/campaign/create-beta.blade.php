@@ -1049,6 +1049,22 @@ html, body {
                         </div>
                     </div>
 
+                    <!-- Link Tracking (optional) -->
+                    <div id="link-tracking-section" style="display: none; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
+                        <div style="font-weight: 600; color: #1d4ed8; margin-bottom: 0.5rem;">
+                            <i class="fas fa-link" style="margin-right: 0.5rem;"></i>Link detected
+                        </div>
+                        <label style="display: flex; align-items: flex-start; cursor: pointer;">
+                            <input type="checkbox" id="track-links-checkbox" checked style="margin-right: 0.75rem; width: 16px; height: 16px; margin-top: 2px;">
+                            <div>
+                                <div style="font-weight: 600; color: #1e3a8a; margin-bottom: 0.25rem;">Track link clicks</div>
+                                <div style="font-size: 14px; color: #475569;">
+                                    If turned off, the original link is sent (no click tracking). This can allow faster bulk sending when the message stays identical.
+                                </div>
+                            </div>
+                        </label>
+                    </div>
+
                     <!-- Template Variables -->
                     <div style="margin-bottom: 1.5rem;">
                         <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; color: #374151; font-size: 16px;">Template Variables</label>
@@ -1218,7 +1234,8 @@ let formData = {
     fromNumber: '',
     recipientType: 'manual',
     recipients: '',
-    message: ''
+    message: '',
+    trackLinks: true
 };
 
 function showStep(stepNumber) {
@@ -1479,6 +1496,10 @@ function saveCurrentStep() {
             break;
         case 3:
             formData.message = document.getElementById('message-content').value;
+            {
+                const trackLinksCheckbox = document.getElementById('track-links-checkbox');
+                formData.trackLinks = trackLinksCheckbox ? trackLinksCheckbox.checked : true;
+            }
 
             // Save MMS files if any
             if (formData.messageType === 'mms') {
@@ -1759,6 +1780,20 @@ function updateContactCount() {
     }
 }
 
+function messageHasLink(text) {
+    if (!text) return false;
+    return /https?:\/\/[^\s<>()]+/i.test(text);
+}
+
+function updateLinkTrackingSection() {
+    const section = document.getElementById('link-tracking-section');
+    const messageText = document.getElementById('message-content');
+    if (!section || !messageText) return;
+
+    const hasLink = messageHasLink(messageText.value);
+    section.style.display = hasLink ? 'block' : 'none';
+}
+
 function updateCharCount() {
     const textarea = document.getElementById('message-content');
     const charCount = document.getElementById('char-count');
@@ -1779,6 +1814,8 @@ function updateCharCount() {
     } else {
         charCount.style.color = '#6b7280';
     }
+
+    updateLinkTrackingSection();
 }
 
 function sendCampaign() {
@@ -1810,12 +1847,15 @@ function sendCampaign() {
         form.appendChild(checkSchedule);
 
         // Basic campaign data - match exact field names from original
+        const trackLinksCheckbox = document.getElementById('track-links-checkbox');
+        const trackLinks = trackLinksCheckbox ? trackLinksCheckbox.checked : true;
         const basicFields = {
             'title': formData.title,
             'from_selected_type': formData.messageType,
             'type': formData.senderType || 'number',
             'recipient_type': formData.recipientType || 'paste_number',
-            'template_body': formData.message
+            'template_body': formData.message,
+            'track_links': trackLinks ? '1' : '0'
         };
 
         Object.keys(basicFields).forEach(key => {

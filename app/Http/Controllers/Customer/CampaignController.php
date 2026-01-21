@@ -818,37 +818,42 @@ class CampaignController extends Controller
                 $campaign->save();
 
 
-                //TODO::Replace Message Link
-                $pattern = '#\bhttps?://[^,\s()<>]+(?:\([\w\d]+\)|([^,[:punct:]\s]|/))#';
-                $string = preg_replace('/\s+/', ' ', trim($request->template_body));
-                preg_match_all($pattern, $string, $matches);
+                // TODO::Replace Message Link (optional)
+                // Default behavior is to track links (preserves existing behavior for older forms that don't send track_links)
+                $trackLinks = $request->has('track_links') ? $request->boolean('track_links') : true;
 
-                if (isset($matches[0]) && count($matches[0]) > 0) {
-                    foreach ($matches[0] as $index => $originalLink) {
-                        $code = $this->generateShortCode($originalLink);
+                if ($trackLinks) {
+                    $pattern = '#\bhttps?://[^,\s()<>]+(?:\([\w\d]+\)|([^,[:punct:]\s]|/))#';
+                    $string = preg_replace('/\s+/', ' ', trim($request->template_body));
+                    preg_match_all($pattern, $string, $matches);
 
-                        // Check if short link already exists for this customer and URL
-                        $existingShortLink = ShortLink::where('customer_id', auth('customer')->user()->id)
-                            ->where('short_code', $code)
-                            ->first();
+                    if (isset($matches[0]) && count($matches[0]) > 0) {
+                        foreach ($matches[0] as $index => $originalLink) {
+                            $code = $this->generateShortCode($originalLink);
 
-                        if ($existingShortLink) {
-                            // Reuse existing short link - just update campaign_id to current campaign
-                            $existingShortLink->campaign_id = $campaign->id;
-                            $existingShortLink->save();
-                            $shortLinkCode = $existingShortLink->short_code;
-                        } else {
-                            // Create new short link
-                            $shortLink = new ShortLink();
-                            $shortLink->customer_id = auth('customer')->user()->id;
-                            $shortLink->url = $originalLink;
-                            $shortLink->short_code = $code;
-                            $shortLink->campaign_id = $campaign->id;
-                            $shortLink->save();
-                            $shortLinkCode = $code;
+                            // Check if short link already exists for this customer and URL
+                            $existingShortLink = ShortLink::where('customer_id', auth('customer')->user()->id)
+                                ->where('short_code', $code)
+                                ->first();
+
+                            if ($existingShortLink) {
+                                // Reuse existing short link - just update campaign_id to current campaign
+                                $existingShortLink->campaign_id = $campaign->id;
+                                $existingShortLink->save();
+                                $shortLinkCode = $existingShortLink->short_code;
+                            } else {
+                                // Create new short link
+                                $shortLink = new ShortLink();
+                                $shortLink->customer_id = auth('customer')->user()->id;
+                                $shortLink->url = $originalLink;
+                                $shortLink->short_code = $code;
+                                $shortLink->campaign_id = $campaign->id;
+                                $shortLink->save();
+                                $shortLinkCode = $code;
+                            }
+
+                            $request['template_body'] = str_replace($originalLink, route('shorten.url', [$shortLinkCode, 'c' => 'contact__id']), $request->template_body);
                         }
-
-                        $request['template_body'] = str_replace($originalLink, route('shorten.url', [$shortLinkCode, 'c' => 'contact__id']), $request->template_body);
                     }
                 }
 

@@ -351,3 +351,22 @@ Runtime file that may show as modified (not a functional code change):
 - Did not remove/alter duplicate prevention logic.
 - Did not change Infobip gateway request logic.
 - Did not change the “bulk when same message / individual when tags” behavior (we only ensured fair routing).
+
+---
+
+## Create Campaign (Beta): “Track link clicks?” toggle
+
+Goal: if a link is present, let the customer decide whether we should rewrite it to a tracked short-link (click analytics) or leave it as-is (faster bulk when message stays identical).
+
+What changed:
+- `nexus-sms/resources/views/customer/campaign/create-beta.blade.php`
+  - Shows a checkbox only when a URL is detected in the message body.
+  - Submits `track_links=1` (default) or `track_links=0`.
+- `nexus-sms/app/Http/Controllers/Customer/CampaignController.php`
+  - Link rewriting now runs only when `track_links` is enabled.
+  - If `track_links` is missing (older forms / API callers), default remains **enabled** to preserve existing behavior.
+
+What to expect:
+- Track ON (default): URLs are rewritten to the tracked `/li/{code}?c=contact__id` form, which makes per-contact message bodies unique, so bulk grouping usually becomes “1 recipient per group”.
+- Track OFF: URLs are left unchanged; if the message body is identical for all contacts (no template variables/tags), the campaign can use true bulk grouping again.
+- Important: if you use tags like “first name”, messages are still unique per contact even with Track OFF, so bulk grouping will not apply.
