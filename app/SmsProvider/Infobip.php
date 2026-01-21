@@ -790,13 +790,15 @@ class Infobip
     public function sendBulk()
     {
         try {
-            // Validate we have multiple recipients
-            if (!is_array($this->to_numbers) || count($this->to_numbers) < 2) {
+            // Validate we have at least one recipient.
+            // NOTE: The app can generate "bulk groups" of size 1 (e.g. per-contact tracking links make bodies unique),
+            // and Infobip accepts a request with a single destination, so we must not fail locally.
+            if (!is_array($this->to_numbers) || count($this->to_numbers) < 1) {
                 Log::warning('Infobip Bulk Send - Invalid recipient count', [
                     'to_numbers' => $this->to_numbers,
                     'count' => is_array($this->to_numbers) ? count($this->to_numbers) : 'not_array'
                 ]);
-                throw new \Exception('Bulk send requires at least 2 recipients');
+                throw new \Exception('Bulk send requires at least 1 recipient');
             }
 
             // Maximum bulk limit: 5000 recipients per API call (Updated for higher performance)
