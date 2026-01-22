@@ -91,7 +91,10 @@ class CampaignCreateChunk implements ShouldQueue
                 $all_to_numbers_without_country_code[]=getPhoneNumberWithoutDialCode($to);
             }
 
-            $contacts = Contact::where('customer_id', $this->user->id)->whereIn('number', $all_to_numbers_without_country_code)->orderBy('number')->get()->unique('number');
+            // FIXED: Order by id DESC to get the NEWEST contact for each phone number
+            // This ensures recently imported contacts (with updated fields like address) are used
+            // instead of older contacts that may be missing data
+            $contacts = Contact::where('customer_id', $this->user->id)->whereIn('number', $all_to_numbers_without_country_code)->orderBy('id', 'desc')->get()->unique('number');
             foreach ($contacts as $contact) {
                 if ($this->dynamic_gateway_id) {
                     $templates = json_decode($this->message->body);

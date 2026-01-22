@@ -188,7 +188,9 @@ class SendWorkflowSMS implements ShouldQueue
 
         foreach ($allToNumbers as $to) {
 
-            $contact = Contact::where('customer_id', $customer->id)->where('number', getPhoneNumberWithoutDialCode($to))->orderBy('number')->first();
+            // FIXED: Order by id DESC to get the NEWEST contact for each phone number
+            // This ensures recently imported contacts (with updated fields like address) are used
+            $contact = Contact::where('customer_id', $customer->id)->where('number', getPhoneNumberWithoutDialCode($to))->orderBy('id', 'desc')->first();
             $templates = $this->sms['message'];
             $templateBody = $templates;
             $templateBody = str_replace('contact__id', $contact->id, $templateBody);
