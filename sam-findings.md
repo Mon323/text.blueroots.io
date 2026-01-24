@@ -1,69 +1,58 @@
-# SAM Findings - Incident Reports
+# SAM Findings - Session Log
 
-## 2026-01-17: Brandon Campaign 386 - Orphaned Messages
+## 2026-01-24: MySQL High CPU Issue - RESOLVED
 
-### Summary
-Campaign ID 386 ("Brandon 16-jan FUll send 1st 40k without CA") had 4,414 messages stuck in "pending" status that were never dispatched to the Redis queue.
+### Problem
+MySQL container (`nexus-sms-mysql-prod`) was running at **146-185% CPU** even when idle, causing system slowdowns.
 
-### Timeline
-- **00:58:06** - Campaign created
-- **01:04:00** - Message creation started
-- **01:04:45** - First ~35,000 messages created and dispatched to queue
-- **01:04:46-01:04:51** - Last 4,414 messages created but NEVER dispatched
-- Campaign status remained "running" indefinitely
+### Investigation
+1. Checked running processes - no long-running queries visible
+2. Analyzed table sizes:
+   - `message_logs`: 1,761 MB (1.2M rows)
+   - `conversation_threads`: 1,289 MB (1.4M rows)
+   - `sms_queues`: 924 MB (595,698 rows)
+   - `contacts`: 608 MB (1.9M rows)
+3. Found InnoDB buffer pool hit ratio at only **67%** (should be 95%+)
+4. Discovered fair queue workers constantly running: `SELECT * FROM sms_queues WHERE message_id = ?`
 
-### Message Breakdown
-| Status | Count | Notes |
-|--------|-------|-------|
-| Delivered | 24,699 | Successfully sent |
-| Failed | 9,726 | Delivery failures (carrier rejections) |
-| Sent | 575 | In transit at time of analysis |
-| **Pending (orphaned)** | **4,414** | Never queued - ROOT CAUSE |
+### Root Cause
+**Missing index on `message_id` column in `sms_queues` table**
 
-### Root Cause Analysis
-The batch dispatch job only picked up messages up to ID 1047098. Messages created in the final 5 seconds (IDs 1047099-1051512) were:
-1. Inserted into `sms_queues` table
-2. But never dispatched to Redis queue for processing
+The 15 fair queue workers were each polling the database with queries on `message_id`, causing full table scans on ~600k records.
 
-**Likely causes:**
-- Race condition between message creation and batch dispatch
-- Campaign chunking logic missed final batch
-- Possible timeout during large file processing
+### Fix Applied
+```sql
+CREATE INDEX idx_message_id ON sms_queues (message_id);
+```
 
-### Why Other Campaigns Worked
-Campaigns 387, 388, 389 (same day) completed successfully because they were smaller and finished within a single batch window.
+### Results
+| Metric | Before | After |
+|--------|--------|-------|
+| MySQL CPU (idle) | 146-185% | **<1%** |
+| MySQL CPU (active campaign) | 200%+ | **30-65%** |
+| Query performance | Full table scans | Index lookups |
 
-### Resolution
-Pending messages cancelled (status changed to "cancelled") to allow campaign to complete.
+### System Status After Fix
+- **17 queue workers running**: 15 fair-queue + 2 standard
+- **MySQL memory**: 1.52 GiB / 2 GiB (76%)
+- **No stuck queries**
+- **Test campaign completed successfully**
 
-### Prevention
-The planned **Fair Queue Worker** system (see `queue-fair-worker-plan.md`) would help by:
-- Per-customer queue isolation
-- Better batch tracking
-- Registry of active queues that won't miss messages
-
-### Related Issues
-- PHP-FPM was running with only 5 workers (should be 25) - fixed by mounting `www.conf`
-- MySQL CPU at 279% during campaign - caused website slowness/timeouts
+### Recommendations for Future Improvement
+1. **Increase InnoDB Buffer Pool** - Currently 67% hit ratio, increase `innodb_buffer_pool_size` to 1GB+
+2. **Archive old SMS queue records** - Move delivered/failed records older than 30 days to archive table
+3. **Consider reducing fair queue workers** - 15 may be overkill, try 8-10
+4. **Increase MySQL memory limit** - Currently capped at 2GB, increase if server has more RAM
 
 ---
 
-## Infrastructure Fixes Applied (2026-01-17)
-
-### PHP-FPM Workers
-- **Issue:** `docker/php/www.conf` configured 25 workers but wasn't mounted
-- **Container was using:** Default 5 workers
-- **Fix:** Added volume mount in docker-compose.yml:
-  ```yaml
-  - ./docker/php/www.conf:/usr/local/etc/php-fpm.d/www.conf
-  ```
-- **Result:** Now running 25 max workers
-
-### Phone Number Assignment
-- Assigned number **15127178063** to Stuart Whitlow (customer ID 21)
-- Added to both `numbers` and `customer_numbers` tables
-- Expires: 2027-01-16
+### Actions Taken This Session
+1. ✅ Reverted code to last GitLab commit (`b95db681 Fix contact lookup to prefer newest record`)
+2. ✅ Restarted `nexus-sms-app-prod` container
+3. ✅ Diagnosed MySQL high CPU issue
+4. ✅ Added missing index on `sms_queues.message_id`
+5. ✅ Created database backup: `nexus_sms_backup_20260124_full.sql.gz` (162 MB)
 
 ---
 
-*Last updated: 2026-01-17*
+*Last updated: 2026-01-24*
