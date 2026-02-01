@@ -1035,12 +1035,12 @@ class CampaignController extends Controller
                     // Small files continue with synchronous import (no change)
                     // ROLLBACK: Remove this if block to revert to sync-only
                     // ============================================================
-                    $asyncThreshold = 1 * 1024 * 1024; // 1MB threshold - for xlsx efficiency
+                    $asyncThreshold = 2 * 1024 * 1024; // 2MB threshold - for xlsx efficiency
                     if ($fileSize > $asyncThreshold) {
                         Log::info('CampaignController: Large file detected, using async import', [
                             'campaign_id' => $campaign->id,
                             'file_size_mb' => round($fileSize / 1024 / 1024, 2),
-                            'threshold_mb' => 1
+                            'threshold_mb' => 2
                         ]);
 
                         // Parse CSV mapping if provided

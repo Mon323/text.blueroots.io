@@ -442,8 +442,8 @@ class QueueMonitorController extends Controller
 
     private function getDuplicateAlerts()
     {
-        // Check for duplicate messages in the last 24 hours
-        $timeWindow = 24; // hours
+        // Check for duplicate messages in the last 6 hours
+        $timeWindow = 6; // hours
 
         $duplicates = DB::table('sms_queues')
             ->select(

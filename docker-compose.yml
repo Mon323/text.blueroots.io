@@ -135,6 +135,8 @@ services:
       - app
       - database
     deploy:
+      mode: replicated
+      replicas: 30
       resources:
         limits:
           memory: 2G
