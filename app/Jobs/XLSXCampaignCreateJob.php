@@ -105,8 +105,29 @@ class XLSXCampaignCreateJob implements ShouldQueue
 
         $customRequest = Request::create(route('customer.campaign.store'), 'POST', $request_data);
 
-        $store = new CampaignController();
-        $store->store($customRequest);
+        \Log::info('XLSXCampaignCreateJob: Calling CampaignController::store()', [
+            'campaign_id' => $this->campaign_id,
+            'group_id' => $this->group_id,
+            'from' => $this->from,
+            'from_selected_type' => $this->from_selected_type
+        ]);
+
+        try {
+            $store = new CampaignController();
+            $response = $store->store($customRequest);
+            
+            \Log::info('XLSXCampaignCreateJob: CampaignController::store() completed', [
+                'campaign_id' => $this->campaign_id,
+                'response_type' => get_class($response)
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('XLSXCampaignCreateJob: CampaignController::store() failed', [
+                'campaign_id' => $this->campaign_id,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            throw $e;
+        }
     }
 
 }

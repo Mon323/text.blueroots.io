@@ -623,20 +623,55 @@ class CampaignController extends Controller
             $totalSmsAmount = 0;
 
             if ($request->recipient_type == 'group') {
-                $totalGroups = Group::whereIn('id', $request->groups)->get();
                 $totalTo = [];
                 $totalSmsAmount = 0;
                 $findStaffContactNumber = [];
 
-                foreach ($totalGroups as $gContacts) {
-                    foreach ($gContacts->contacts as $contact) {
-                        if (isset($coverage_rate[str_replace('+', '', $contact->contact->contact_dial_code)])) {
-                            $totalTo[] = $contact->contact->contact_dial_code . $contact->contact->number;
-                            $totalSmsAmount = $totalSmsAmount + $coverage_rate[str_replace('+', '', $contact->contact->contact_dial_code)];
-                            $findStaffContactNumber[$contact->contact->number] = $contact->contact->id;
+                // DEBUG LOGGING
+                \Log::info('CampaignController: Processing group recipients', [
+                    'groups' => $request->groups,
+                    'coverage_rate_keys' => array_keys($coverage_rate),
+                    'from_selected_type' => $request->from_selected_type
+                ]);
+
+                // FIXED 2026-02-02: Use chunked DB query instead of Eloquent relationship
+                // to handle 100k+ contacts without timeout/memory issues
+                $groupIds = $request->groups;
+                $chunkSize = 10000;
+                
+                foreach ($groupIds as $groupId) {
+                    $offset = 0;
+                    while (true) {
+                        $contacts = \DB::table('contact_groups')
+                            ->join('contacts', 'contacts.id', '=', 'contact_groups.contact_id')
+                            ->where('contact_groups.group_id', $groupId)
+                            ->select('contacts.id', 'contacts.contact_dial_code', 'contacts.number')
+                            ->offset($offset)
+                            ->limit($chunkSize)
+                            ->get();
+                        
+                        if ($contacts->isEmpty()) {
+                            break;
                         }
+                        
+                        foreach ($contacts as $contact) {
+                            if (isset($coverage_rate[str_replace('+', '', $contact->contact_dial_code)])) {
+                                $totalTo[] = $contact->contact_dial_code . $contact->number;
+                                $totalSmsAmount = $totalSmsAmount + $coverage_rate[str_replace('+', '', $contact->contact_dial_code)];
+                                $findStaffContactNumber[$contact->number] = $contact->id;
+                            }
+                        }
+                        
+                        $offset += $chunkSize;
+                        unset($contacts); // Free memory
                     }
                 }
+
+                // DEBUG LOGGING
+                \Log::info('CampaignController: Group processing complete', [
+                    'totalTo_count' => count($totalTo),
+                    'totalSmsAmount' => $totalSmsAmount
+                ]);
 
             } else if ($request->recipient_type == 'paste_number') {
                 $request_paste_number = preg_replace('/\s+/', ',', str_replace(array("\r\n", "\r", "\n"), ' ', trim($request->paste_numbers)));
@@ -673,7 +708,15 @@ class CampaignController extends Controller
                 if (count($totalTo) <= 0) {
                     return redirect()->back()->withErrors(['failed' => trans('customer.messages.select_one_group')]);
                 }
-                $onException = Exception::where('customer_id', auth('customer')->id())->whereIn('number', $totalTo)->pluck('number')->toArray();
+                // FIXED 2026-02-02: Chunk the opt-out check to avoid MySQL "too many placeholders" error
+                $onException = [];
+                foreach (array_chunk($totalTo, 10000) as $chunk) {
+                    $chunkExceptions = Exception::where('customer_id', auth('customer')->id())
+                        ->whereIn('number', $chunk)
+                        ->pluck('number')
+                        ->toArray();
+                    $onException = array_merge($onException, $chunkExceptions);
+                }
                 $to = array_values(array_diff($totalTo, $onException));
 
             } else if (!isset($request->regenerate)) {
@@ -681,8 +724,23 @@ class CampaignController extends Controller
             }
 
             if (isset($request->regenerate)) {
-                $onException = Exception::where('customer_id', auth('customer')->id())->whereIn('number', $totalTo)->pluck('number')->toArray();
+                // FIXED 2026-02-02: Chunk the opt-out check to avoid MySQL "too many placeholders" error
+                $onException = [];
+                foreach (array_chunk($totalTo, 10000) as $chunk) {
+                    $chunkExceptions = Exception::where('customer_id', auth('customer')->id())
+                        ->whereIn('number', $chunk)
+                        ->pluck('number')
+                        ->toArray();
+                    $onException = array_merge($onException, $chunkExceptions);
+                }
                 $to = array_values(array_diff($totalTo, $onException));
+                
+                \Log::info('CampaignController: Opt-out check complete (regenerate)', [
+                    'totalTo' => count($totalTo),
+                    'optOut' => count($onException),
+                    'to' => count($to)
+                ]);
+                
                 if (count($to) <= 0) {
                     return redirect()->back()->withErrors(['failed' => trans('customer.messages.unavailable_to_numbers')]);
                 }
@@ -927,6 +985,14 @@ class CampaignController extends Controller
             $totalFromNumbersCount = count($allFromNumber);
             $generatedToNumbers = [];
             $lastKey = end($from);
+            
+            \Log::info('CampaignController: Building generatedToNumbers', [
+                'to_count' => count($to),
+                'from_count' => count($from),
+                'from' => $from,
+                'to_sample' => array_slice($to, 0, 5)
+            ]);
+            
             for ($i = 0; $i < count($to); $i += count($from)) {
                 for ($j = 0; $j < count($from); $j++) {
                     if (isset($to[$i + $j])) {
@@ -935,6 +1001,12 @@ class CampaignController extends Controller
                     }
                 }
             }
+            
+            \Log::info('CampaignController: generatedToNumbers built', [
+                'totalToNumbersCount' => $totalToNumbersCount,
+                'generatedToNumbers_keys' => array_keys($generatedToNumbers),
+                'sample_counts' => array_map(function($nums) { return count($nums); }, $generatedToNumbers)
+            ]);
 
             $messageFiles = [];
 
@@ -1188,8 +1260,21 @@ class CampaignController extends Controller
 
                 }
             } else {
+                \Log::info('CampaignController: Starting CampaignCreateJob dispatch loop', [
+                    'generatedToNumbers_count' => count($generatedToNumbers),
+                    'find_gateway_id' => $find_gateway_id
+                ]);
+                
                 foreach ($generatedToNumbers as $key => $toNumbers) {
                     $dynamic_gateway_id = isset($find_gateway_id[$key]) ? $find_gateway_id[$key] : '';
+                    
+                    \Log::info('CampaignController: Processing from number', [
+                        'from_number' => $key,
+                        'to_numbers_count' => count($toNumbers),
+                        'dynamic_gateway_id' => $dynamic_gateway_id,
+                        'gateway_id_isset' => isset($find_gateway_id[$key])
+                    ]);
+                    
                     if ($dynamic_gateway_id) {
                         /*Start*/
                         $startDate = new Carbon($request->start_date);
@@ -1218,7 +1303,29 @@ class CampaignController extends Controller
                         $others=[
                             'dynamic_gateway_id'=>$dynamic_gateway_id
                         ];
-                        CampaignCreateJob::dispatch($key, $toNumbers, $campaign, $newMessage, $totalToNumbersCount, $totalFromNumbersCount, $difference_date, $startDate, $startTime, $send_speed, $customer, $lastKey, $others);
+                        
+                        \Log::info('CampaignController: About to dispatch CampaignCreateJob', [
+                            'campaign_id' => $campaign->id,
+                            'from' => $key,
+                            'to_count' => count($toNumbers),
+                            'gateway_id' => $dynamic_gateway_id,
+                            'message_id' => $newMessage->id
+                        ]);
+                        
+                        try {
+                            CampaignCreateJob::dispatch($key, $toNumbers, $campaign, $newMessage, $totalToNumbersCount, $totalFromNumbersCount, $difference_date, $startDate, $startTime, $send_speed, $customer, $lastKey, $others);
+                            
+                            \Log::info('CampaignController: CampaignCreateJob dispatched successfully', [
+                                'campaign_id' => $campaign->id
+                            ]);
+                        } catch (\Exception $e) {
+                            \Log::error('CampaignController: CampaignCreateJob dispatch FAILED', [
+                                'campaign_id' => $campaign->id,
+                                'error' => $e->getMessage(),
+                                'trace' => $e->getTraceAsString()
+                            ]);
+                            throw $e;
+                        }
                     }
                 }
             }

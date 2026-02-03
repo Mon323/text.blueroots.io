@@ -66,6 +66,14 @@ class CampaignCreateChunk implements ShouldQueue
 
     public function handle()
     {
+        Log::info('CampaignCreateChunk: handle() STARTING', [
+            'campaign_id' => $this->message->campaign_id,
+            'message_id' => $this->message->id,
+            'to_numbers_count' => count($this->to_numbers),
+            'offset' => $this->offset,
+            'daily_sent_limit' => $this->daily_sent_limit
+        ]);
+        
         // IDEMPOTENCY CHECK: Prevent duplicate processing after queue worker restarts
         $existingEntries = DB::table('sms_queues')
             ->where('campaign_id', $this->message->campaign_id)
@@ -84,176 +92,190 @@ class CampaignCreateChunk implements ShouldQueue
 
         $campaignRunningDate=Carbon::parse($this->campaign_running_date);
         $toNumber = array_slice($this->to_numbers, $this->offset, ($this->daily_sent_limit));
-        if ($toNumber) {
-            $generatedToNumbers = [];
-            $all_to_numbers_without_country_code=[];
-            foreach ($toNumber as $to){
-                $all_to_numbers_without_country_code[]=getPhoneNumberWithoutDialCode($to);
+        
+        if (!$toNumber) {
+            Log::info("CampaignCreateChunk: No to numbers to process");
+            return;
+        }
+        
+        // MEMORY FIX 2026-02-02: Process contacts in small batches to avoid OOM on 100k+ campaigns
+        // Instead of loading all contacts into memory, we process 2000 at a time
+        $processedNumbers = []; // Track which numbers we've already processed (prevent duplicates)
+        $batchSize = 2000; // Process 2000 contacts at a time
+        $totalProcessed = 0;
+        
+        Log::info('CampaignCreateChunk: Starting batch processing', [
+            'campaign_id' => $this->message->campaign_id,
+            'total_to_numbers' => count($toNumber),
+            'batch_size' => $batchSize
+        ]);
+        
+        foreach (array_chunk($toNumber, $batchSize) as $batchIndex => $numberBatch) {
+            // Clear sms_queue for this batch
+            $this->sms_queue = [];
+            
+            // Get phone numbers without country code for this batch
+            $batchNumbersWithoutCode = [];
+            foreach ($numberBatch as $to) {
+                $batchNumbersWithoutCode[] = getPhoneNumberWithoutDialCode($to);
             }
-
-            // FIXED: Order by id DESC to get the NEWEST contact for each phone number
-            // This ensures recently imported contacts (with updated fields like address) are used
-            // instead of older contacts that may be missing data
-            $contacts = Contact::where('customer_id', $this->user->id)->whereIn('number', $all_to_numbers_without_country_code)->orderBy('id', 'desc')->get()->unique('number');
+            
+            // Load contacts for this batch only
+            $contacts = Contact::where('customer_id', $this->user->id)
+                ->whereIn('number', $batchNumbersWithoutCode)
+                ->orderBy('id', 'desc')
+                ->get()
+                ->unique('number');
+            
+            // Process each contact in this batch
             foreach ($contacts as $contact) {
-                if ($this->dynamic_gateway_id) {
+                if ($this->dynamic_gateway_id && !isset($processedNumbers[$contact->number])) {
                     $templates = json_decode($this->message->body);
                     $templateBody = $templates;
                     $templateBody = str_replace('contact__id', $contact->id, $templateBody);
-                    if ($contact->first_name) {
-                        $templateBody = str_replace('{first_name}', $contact->first_name, $templateBody);
-                    } else {
-                        $templateBody = str_replace('{first_name}', ' ', $templateBody);
-                    }
-                    if ($contact->last_name) {
-                        $templateBody = str_replace('{last_name}', $contact->last_name, $templateBody);
-                    } else {
-                        $templateBody = str_replace('{last_name}', ' ', $templateBody);
-                    }
-                    if ($contact->address) {
-                        $templateBody = str_replace('{address}', $contact->address, $templateBody);
-                    } else {
-                        $templateBody = str_replace('{address}', ' ', $templateBody);
-                    }
-                    if ($contact->city) {
-                        $templateBody = str_replace('{city}', $contact->city, $templateBody);
-                    } else {
-                        $templateBody = str_replace('{city}', ' ', $templateBody);
-                    }
-                    if ($contact->state) {
-                        $templateBody = str_replace('{state}', $contact->state, $templateBody);
-                    } else {
-                        $templateBody = str_replace('{state}', ' ', $templateBody);
-                    }
-                    if ($contact->zip_code) {
-                        $templateBody = str_replace('{zip_code}', $contact->zip_code, $templateBody);
-                    } else {
-                        $templateBody = str_replace('{zip_code}', ' ', $templateBody);
-                    }
-                    if ($contact->email) {
-                        $templateBody = str_replace('{email}', $contact->email, $templateBody);
-                    } else {
-                        $templateBody = str_replace('{email}', ' ', $templateBody);
-                    }
-                    if (!in_array($contact->number, $generatedToNumbers)) {
+                    $templateBody = str_replace('{first_name}', $contact->first_name ?: ' ', $templateBody);
+                    $templateBody = str_replace('{last_name}', $contact->last_name ?: ' ', $templateBody);
+                    $templateBody = str_replace('{address}', $contact->address ?: ' ', $templateBody);
+                    $templateBody = str_replace('{city}', $contact->city ?: ' ', $templateBody);
+                    $templateBody = str_replace('{state}', $contact->state ?: ' ', $templateBody);
+                    $templateBody = str_replace('{zip_code}', $contact->zip_code ?: ' ', $templateBody);
+                    $templateBody = str_replace('{email}', $contact->email ?: ' ', $templateBody);
 
-                        // Normalize phone number to prevent double country code
-                        // Check if number already starts with country code
-                        $cleanDialCode = ltrim($contact->contact_dial_code, '+'); // Remove + if present
-                        if (substr($contact->number, 0, strlen($cleanDialCode)) === $cleanDialCode) {
-                            // Number already has country code, use as-is
-                            $toNumber = $contact->number;
-                        } else {
-                            // Add country code
-                            $toNumber = $cleanDialCode . $contact->number;
-                        }
-                        $others = '';
-                        if(isset($this->other_data) && isset($this->other_data['dlt_template_id']) &&  isset($this->other_data['dlt_entity_id']) && $this->other_data['dlt_template_id'] && $this->other_data['dlt_entity_id']){
-                            $others = [
-                                'dlt_template_id' => $this->other_data['dlt_template_id'],
-                                'entity_id' => $this->other_data['dlt_entity_id']
-                            ];
-                        }
-                        $this->sms_queue[] = [
-                            'message_id' => $this->message->id,
-                            'campaign_id' => $this->message->campaign_id,
-                            'message_files' => $this->message->message_files,
-                            'from_type' => $this->message->sender_type,
-                            'from' => $this->from_number,
-                            'to' => $toNumber,
-                            'dynamic_gateway_id' => $this->dynamic_gateway_id,
-                            'schedule_datetime' => null,
-                            'body' => $templateBody,
-                            'created_at' => now(),
-                            'updated_at' => now(),
-                            'dlt_data' => json_encode($others),
+                    // Normalize phone number to prevent double country code
+                    $cleanDialCode = ltrim($contact->contact_dial_code, '+');
+                    if (substr($contact->number, 0, strlen($cleanDialCode)) === $cleanDialCode) {
+                        $toNumberNormalized = $contact->number;
+                    } else {
+                        $toNumberNormalized = $cleanDialCode . $contact->number;
+                    }
+                    
+                    $others = '';
+                    if (isset($this->other_data['dlt_template_id']) && isset($this->other_data['dlt_entity_id']) 
+                        && $this->other_data['dlt_template_id'] && $this->other_data['dlt_entity_id']) {
+                        $others = [
+                            'dlt_template_id' => $this->other_data['dlt_template_id'],
+                            'entity_id' => $this->other_data['dlt_entity_id']
                         ];
-                        $generatedToNumbers[] = $contact->number;
                     }
-                }
-            }
-
-            foreach (array_chunk($this->sms_queue, $this->take_count) as $key => $daily_sms_queues) {
-                $final_sms_queue = [];
-
-                foreach ($daily_sms_queues as $queue) {
-                    $addSeconds=floor($this->send_speed) < 1 ? 1 : floor($this->send_speed);
-                    $final_sms_queue[] = [
-                        'message_id' => $queue['message_id'],
-                        'campaign_id' => $queue['campaign_id'],
-                        'message_files' => $queue['message_files'],
-                        'from_type' => $queue['from_type'],
-                        'from' => $queue['from'],
-                        'to' => $queue['to'],
-                        'dynamic_gateway_id' => $queue['dynamic_gateway_id'],
-                        'schedule_datetime' => null,  // FIXED: No scheduling - send immediately
-                        'body' => $queue['body'],
+                    
+                    $this->sms_queue[] = [
+                        'message_id' => $this->message->id,
+                        'campaign_id' => $this->message->campaign_id,
+                        'message_files' => $this->message->message_files,
+                        'from_type' => $this->message->sender_type,
+                        'from' => $this->from_number,
+                        'to' => $toNumberNormalized,
+                        'dynamic_gateway_id' => $this->dynamic_gateway_id,
+                        'schedule_datetime' => null,
+                        'body' => $templateBody,
                         'created_at' => now(),
                         'updated_at' => now(),
-                        'type'=> 'sent',
-                        'sms_gateway_value'=> $queue['dlt_data'],
+                        'dlt_data' => json_encode($others),
                     ];
+                    $processedNumbers[$contact->number] = true;
                 }
-                if ($final_sms_queue) {
-                    // FIXED: Only create in sms_queues, not message_logs
-                    // message_logs entries will be created by SendSms job after successful sending
-                    $createdEntries = $this->user->sms_queues()->createMany($final_sms_queue);
+            }
+            
+            // Free memory from this batch's contacts
+            unset($contacts);
+            
+            // Insert this batch's queue entries immediately
+            if (!empty($this->sms_queue)) {
+                $this->insertBatchAndDispatchJobs($this->sms_queue);
+                $totalProcessed += count($this->sms_queue);
+            }
+            
+            // Log progress every 10 batches
+            if ($batchIndex % 10 === 0) {
+                Log::info('CampaignCreateChunk: Batch progress', [
+                    'campaign_id' => $this->message->campaign_id,
+                    'batches_completed' => $batchIndex + 1,
+                    'total_processed' => $totalProcessed
+                ]);
+            }
+        }
+        
+        Log::info('CampaignCreateChunk: Completed all batches', [
+            'campaign_id' => $this->message->campaign_id,
+            'total_processed' => $totalProcessed
+        ]);
+    }
+    
+    /**
+     * Insert a batch of queue entries and dispatch send jobs
+     */
+    private function insertBatchAndDispatchJobs(array $smsQueueBatch)
+    {
+        foreach (array_chunk($smsQueueBatch, $this->take_count) as $key => $daily_sms_queues) {
+            $final_sms_queue = [];
 
-                    // Check if message contains personalized tags
-                    $messageBody = $this->message->body ?? '';
-                    $hasTags = preg_match('/\{[a-z_]+\}/i', $messageBody);
+            foreach ($daily_sms_queues as $queue) {
+                $addSeconds = floor($this->send_speed) < 1 ? 1 : floor($this->send_speed);
+                $final_sms_queue[] = [
+                    'message_id' => $queue['message_id'],
+                    'campaign_id' => $queue['campaign_id'],
+                    'message_files' => $queue['message_files'],
+                    'from_type' => $queue['from_type'],
+                    'from' => $queue['from'],
+                    'to' => $queue['to'],
+                    'dynamic_gateway_id' => $queue['dynamic_gateway_id'],
+                    'schedule_datetime' => null,
+                    'body' => $queue['body'],
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                    'type' => 'sent',
+                    'sms_gateway_value' => $queue['dlt_data'],
+                ];
+            }
+            
+            if ($final_sms_queue) {
+                $createdEntries = $this->user->sms_queues()->createMany($final_sms_queue);
 
-                    if ($hasTags) {
-                        // Use individual SendSms jobs for personalized messages
-                        Log::info('CampaignCreateChunk: Using individual API (personalized tags detected)', [
-                            'message_count' => count($createdEntries),
-                            'tags_found' => 'yes',
-                            'message_preview' => substr($messageBody, 0, 100)
+                $messageBody = $this->message->body ?? '';
+                $hasTags = preg_match('/\{[a-z_]+\}/i', $messageBody);
+
+                if ($hasTags) {
+                    Log::info('CampaignCreateChunk: Using individual API (personalized tags detected)', [
+                        'message_count' => count($createdEntries),
+                        'tags_found' => 'yes',
+                        'message_preview' => substr($messageBody, 0, 100)
+                    ]);
+
+                    foreach ($createdEntries as $queueEntry) {
+                        $queueType = CustomerQueueRouter::inferQueueType($queueEntry->message_files ?? null);
+                        CustomerQueueRouter::registerQueue($this->user->id, $queueType);
+                        \App\Jobs\SendSms::dispatch($queueEntry, 'sms')
+                            ->onQueue(CustomerQueueRouter::getQueue($this->user->id, $queueType));
+                    }
+                } else {
+                    $messageIds = $createdEntries->pluck('id')->toArray();
+                    if (!empty($messageIds)) {
+                        $gatewayId = $final_sms_queue[0]['dynamic_gateway_id'] ?? 1;
+
+                        Log::info('CampaignCreateChunk: Using bulk processing (no tags)', [
+                            'message_count' => count($messageIds),
+                            'gateway_id' => $gatewayId,
+                            'estimated_api_calls' => ceil(count($messageIds) / 1000) . ' (vs ' . count($messageIds) . ' individual)'
                         ]);
 
-                        foreach ($createdEntries as $queueEntry) {
-                            $queueType = CustomerQueueRouter::inferQueueType($queueEntry->message_files ?? null);
-                            CustomerQueueRouter::registerQueue($this->user->id, $queueType);
-                            \App\Jobs\SendSms::dispatch($queueEntry, 'sms')
-                                ->onQueue(CustomerQueueRouter::getQueue($this->user->id, $queueType));
-                        }
-                    } else {
-                        // NEW: Use BatchSendSms for TRUE bulk processing (MUCH FASTER!)
-                        // Instead of 1000 individual API calls, this does 1 bulk call (1000 recipients each)!
-                        $messageIds = $createdEntries->pluck('id')->toArray();
-                        if (!empty($messageIds)) {
-                            // FIXED: Get gateway_id from the actual queue entries, not from campaign message
-                            $gatewayId = $final_sms_queue[0]['dynamic_gateway_id'] ?? 1; // Default to gateway 1 if null
-
-                            Log::info('CampaignCreateChunk: Using bulk processing (no tags)', [
-                                'message_count' => count($messageIds),
-                                'gateway_id' => $gatewayId,
-                                'campaign_gateway_id' => $this->message->dynamic_gateway_id,
-                                'estimated_api_calls' => ceil(count($messageIds) / 1000) . ' (vs ' . count($messageIds) . ' individual)'
-                            ]);
-
-                            \App\Jobs\BatchSendSms::dispatch(
-                                $messageIds,
-                                $gatewayId,  // FIXED: Use actual gateway_id from queue entries
-                                'sent',
-                                1000  // Process with 1000 recipients per API call (MAXIMUM SPEED!)
-                            )->onQueue(CustomerQueueRouter::getQueue(
-                                $this->user->id,
-                                CustomerQueueRouter::inferQueueType($final_sms_queue[0]['message_files'] ?? null)
-                            ));
-                            CustomerQueueRouter::registerQueue(
-                                $this->user->id,
-                                CustomerQueueRouter::inferQueueType($final_sms_queue[0]['message_files'] ?? null)
-                            );
-                        }
+                        \App\Jobs\BatchSendSms::dispatch(
+                            $messageIds,
+                            $gatewayId,
+                            'sent',
+                            1000
+                        )->onQueue(CustomerQueueRouter::getQueue(
+                            $this->user->id,
+                            CustomerQueueRouter::inferQueueType($final_sms_queue[0]['message_files'] ?? null)
+                        ));
+                        CustomerQueueRouter::registerQueue(
+                            $this->user->id,
+                            CustomerQueueRouter::inferQueueType($final_sms_queue[0]['message_files'] ?? null)
+                        );
                     }
                 }
             }
-        }else{
-            Log::info("there is no to Numbers");
         }
     }
-
 
     public function failed(\Throwable $exception)
     {
@@ -262,8 +284,9 @@ class CampaignCreateChunk implements ShouldQueue
 
     /**
      * The number of seconds the job can run before timing out.
+     * Increased to 30 minutes for large 100k+ campaigns
      *
      * @var int
      */
-    public $timeout = 300;
+    public $timeout = 1800;
 }

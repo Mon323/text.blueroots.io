@@ -93,6 +93,13 @@ class CampaignCreateJob implements ShouldQueue
      */
     public function handle()
     {
+        \Log::info('CampaignCreateJob: handle() STARTING', [
+            'campaign_id' => $this->campaign->id,
+            'from_number' => $this->from_number,
+            'to_count' => count($this->to_numbers),
+            'date_difference' => $this->date_difference
+        ]);
+        
         // PREVENT DUPLICATE CAMPAIGN PROCESSING after queue worker restarts
         $existingQueueEntries = \DB::table('sms_queues')
             ->where('campaign_id', $this->campaign->id)
@@ -144,7 +151,16 @@ class CampaignCreateJob implements ShouldQueue
         }
 
 
+        \Log::info('CampaignCreateJob: About to dispatch chain', [
+            'campaign_id' => $this->campaign->id,
+            'jobs_count' => $jobs->count()
+        ]);
+        
         Bus::chain($jobs->toArray())->dispatch();
+        
+        \Log::info('CampaignCreateJob: Chain dispatched successfully', [
+            'campaign_id' => $this->campaign->id
+        ]);
 
     }
 

@@ -74,6 +74,12 @@ services:
       - "3306:3306"
     networks:
       - nexus-sms-prod-network
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 1G
 
   # Redis for queue management
   redis:
