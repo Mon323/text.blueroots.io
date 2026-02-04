@@ -5,6 +5,8 @@
 @section('extra-css')
 {{-- SheetJS library for Excel reading --}}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+{{-- PapaParse library for CSV parsing --}}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
 <style>
 body {
     overflow-x: hidden;
@@ -1019,6 +1021,30 @@ html, body {
                             Total Contacts: <span id="import-contact-count">0</span>
                         </div>
                     </div>
+
+                    <!-- Suppression List Section -->
+                    <div id="suppression-section" style="margin-bottom: 2rem; margin-top: 2rem; padding: 1.5rem; background: #fef3c7; border: 2px solid #fbbf24; border-radius: 12px;">
+                        <div style="display: flex; align-items: center; margin-bottom: 1rem;">
+                            <i class="fas fa-ban" style="font-size: 1.25rem; color: #d97706; margin-right: 0.75rem;"></i>
+                            <div>
+                                <label style="font-weight: 600; color: #92400e; font-size: 16px; margin: 0;">Suppression List (Optional)</label>
+                                <div style="font-size: 13px; color: #b45309;">Upload a list of phone numbers to exclude from this campaign</div>
+                            </div>
+                        </div>
+
+                        <!-- File Selection -->
+                        <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+                            <div style="flex: 1; min-width: 200px;">
+                                <input type="file" id="suppression-file" accept=".xlsx,.xls,.csv" style="width: 100%; padding: 0.75rem; border: 2px solid #fbbf24; border-radius: 8px; font-size: 14px; background: white;">
+                            </div>
+                            <button id="validate-suppression-btn" type="button" onclick="validateSuppressionList()" style="background: #d97706; color: white; padding: 0.75rem 1.5rem; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; white-space: nowrap; display: none;">
+                                <i class="fas fa-search" style="margin-right: 0.5rem;"></i>Validate & Check
+                            </button>
+                        </div>
+
+                        <!-- Suppression Status -->
+                        <div id="suppression-status" style="margin-top: 1rem; padding: 0.75rem; border-radius: 8px; display: none;"></div>
+                    </div>
                 </div>
 
                 <!-- Step 3: Message Content -->
@@ -1224,6 +1250,52 @@ html, body {
 </div>
 </div>
 
+<!-- Suppression List Alert Modal -->
+<div id="suppression-alert-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.75); z-index: 9999; align-items: center; justify-content: center;">
+    <div style="background: white; border-radius: 16px; padding: 2.5rem; text-align: center; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); max-width: 550px; width: 90%; max-height: 80vh; overflow-y: auto;">
+        <!-- Warning Icon -->
+        <div style="margin: 0 auto 1.5rem; width: 80px; height: 80px; background: #fef3c7; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+            <i class="fas fa-exclamation-triangle" style="font-size: 2rem; color: #d97706;"></i>
+        </div>
+
+        <!-- Heading -->
+        <h3 style="margin: 0 0 1rem 0; font-size: 22px; font-weight: 700; color: #111827;">
+            Suppression Matches Found
+        </h3>
+
+        <!-- Stats -->
+        <div id="suppression-stats" style="margin-bottom: 1.5rem; padding: 1rem; background: #fef3c7; border-radius: 8px;">
+            <span id="suppression-match-count" style="font-weight: 700; font-size: 1.5rem; color: #d97706;">0</span>
+            <span style="color: #92400e;"> contacts match your suppression list</span>
+            <span id="suppression-match-percent" style="display: block; font-size: 14px; color: #b45309; margin-top: 0.25rem;"></span>
+        </div>
+
+        <!-- Matched Numbers List -->
+        <div id="suppression-matched-list" style="text-align: left; margin-bottom: 1.5rem; max-height: 200px; overflow-y: auto; background: #f9fafb; border-radius: 8px; padding: 1rem;">
+            <div style="font-weight: 600; color: #374151; margin-bottom: 0.5rem; font-size: 14px;">Matched Numbers:</div>
+            <div id="suppression-numbers-display" style="font-family: monospace; font-size: 13px; color: #6b7280;"></div>
+        </div>
+
+        <!-- Description -->
+        <p style="margin: 0 0 1.5rem 0; font-size: 14px; color: #6b7280; line-height: 1.6;">
+            These contacts will be excluded from your campaign. You can either remove them from your recipient list or proceed anyway.
+        </p>
+
+        <!-- Buttons -->
+        <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+            <button onclick="removeSuppressedNumbers()" style="background: #dc2626; color: white; border: none; padding: 12px 24px; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 600; transition: background 0.2s;" onmouseover="this.style.background='#b91c1c'" onmouseout="this.style.background='#dc2626'">
+                <i class="fas fa-trash" style="margin-right: 0.5rem;"></i>Remove Matched Contacts
+            </button>
+            <button onclick="continueWithSuppressed()" style="background: #6b7280; color: white; border: none; padding: 12px 24px; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 600; transition: background 0.2s;" onmouseover="this.style.background='#4b5563'" onmouseout="this.style.background='#6b7280'">
+                Proceed Anyway
+            </button>
+            <button onclick="closeSuppressionModal()" style="background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; padding: 12px 24px; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 500; transition: background 0.2s;" onmouseover="this.style.background='#e5e7eb'" onmouseout="this.style.background='#f3f4f6'">
+                Cancel
+            </button>
+        </div>
+    </div>
+</div>
+
 <script>
 let currentStep = 1;
 const totalSteps = 4;
@@ -1237,6 +1309,615 @@ let formData = {
     message: '',
     trackLinks: true
 };
+
+// ============================================
+// SUPPRESSION LIST FUNCTIONALITY (ES5 Compatible)
+// ============================================
+var suppressionNumbers = [];           // Normalized phone numbers from suppression list
+var suppressionMatchedNumbers = [];    // Numbers that match between recipient and suppression
+var suppressedContactsToRemove = [];   // Array of contacts to exclude during import
+window.suppressedContactsToRemove = suppressedContactsToRemove; // Expose to global scope
+var importedGroupId = null;            // Group ID from large file import (used for backend suppression check)
+
+// Normalize phone number to E.164 format (11 digits starting with 1 for US)
+function normalizeUSPhoneNumber(phoneNumber) {
+    if (!phoneNumber) return '';
+    
+    // Convert to string and remove all non-digit characters
+    var digitsOnly = String(phoneNumber).replace(/\D/g, '');
+    
+    // Handle US phone numbers
+    if (digitsOnly.length === 10) {
+        return '1' + digitsOnly;
+    } else if (digitsOnly.length === 11 && digitsOnly.substring(0, 1) === '1') {
+        return digitsOnly;
+    } else if (digitsOnly.length >= 10) {
+        return '1' + digitsOnly.substring(digitsOnly.length - 10);
+    }
+    
+    return digitsOnly;
+}
+
+// Handle suppression file selection
+function handleSuppressionFileSelect(input) {
+    var file = input.files[0];
+    var statusDiv = document.getElementById('suppression-status');
+    var validateBtn = document.getElementById('validate-suppression-btn');
+    
+    if (file) {
+        // Show file info and validate button
+        statusDiv.innerHTML = '<i class="fas fa-file" style="margin-right: 0.5rem; color: #d97706;"></i>File selected: <strong>' + file.name + '</strong> (' + formatFileSizeSupp(file.size) + ')';
+        statusDiv.style.display = 'block';
+        statusDiv.style.background = '#fef9c3';
+        statusDiv.style.color = '#92400e';
+        validateBtn.style.display = 'inline-block';
+        
+        // Reset previous suppression data
+        suppressionNumbers = [];
+        suppressionMatchedNumbers = [];
+        suppressedContactsToRemove = [];
+        window.suppressedContactsToRemove = suppressedContactsToRemove;
+        
+        console.log('Suppression file selected:', file.name);
+    } else {
+        statusDiv.style.display = 'none';
+        validateBtn.style.display = 'none';
+    }
+}
+
+// Format file size helper
+function formatFileSizeSupp(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    var k = 1024;
+    var sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    var i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+// Parse suppression file and extract phone numbers
+function parseSuppressionFile(file) {
+    return new Promise(function(resolve, reject) {
+        var numbers = [];
+        var extension = file.name.split('.').pop().toLowerCase();
+        
+        if (extension === 'csv') {
+            // Parse CSV using PapaParse
+            if (typeof Papa === 'undefined') {
+                reject('PapaParse library not loaded');
+                return;
+            }
+            
+            Papa.parse(file, {
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    console.log('CSV parsed, rows:', results.data.length);
+                    
+                    results.data.forEach(function(row) {
+                        // Try common phone column names
+                        var phoneValue = row.phone || row.Phone || row.PHONE || 
+                                        row.number || row.Number || row.NUMBER ||
+                                        row.mobile || row.Mobile || row.MOBILE ||
+                                        row.cell || row.Cell || row.CELL ||
+                                        row.telephone || row.Telephone ||
+                                        Object.values(row)[0]; // First column as fallback
+                        
+                        if (phoneValue) {
+                            var normalized = normalizeUSPhoneNumber(phoneValue);
+                            if (normalized && normalized.length >= 10) {
+                                numbers.push(normalized);
+                            }
+                        }
+                    });
+                    
+                    // Remove duplicates manually (ES5 compatible)
+                    var uniqueNumbers = [];
+                    var seen = {};
+                    for (var i = 0; i < numbers.length; i++) {
+                        if (!seen[numbers[i]]) {
+                            uniqueNumbers.push(numbers[i]);
+                            seen[numbers[i]] = true;
+                        }
+                    }
+                    
+                    resolve(uniqueNumbers);
+                },
+                error: function(error) {
+                    reject('CSV parse error: ' + error.message);
+                }
+            });
+        } else if (extension === 'xlsx' || extension === 'xls') {
+            // Parse Excel using SheetJS
+            if (typeof XLSX === 'undefined') {
+                reject('XLSX library not loaded');
+                return;
+            }
+            
+            var reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    var workbook = XLSX.read(e.target.result, { type: 'binary' });
+                    var firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    var data = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+                    
+                    console.log('Excel parsed, rows:', data.length);
+                    
+                    // Find phone column (check headers or use first column)
+                    var phoneColIndex = 0;
+                    if (data.length > 0 && Array.isArray(data[0])) {
+                        var headers = data[0];
+                        for (var h = 0; h < headers.length; h++) {
+                            var headerLower = String(headers[h]).toLowerCase();
+                            if (headerLower.indexOf('phone') !== -1 || 
+                                headerLower.indexOf('number') !== -1 ||
+                                headerLower.indexOf('mobile') !== -1 ||
+                                headerLower.indexOf('cell') !== -1) {
+                                phoneColIndex = h;
+                                break;
+                            }
+                        }
+                    }
+                    
+                    // Extract phone numbers (skip header row)
+                    for (var r = 1; r < data.length; r++) {
+                        if (data[r] && data[r][phoneColIndex]) {
+                            var normalized = normalizeUSPhoneNumber(data[r][phoneColIndex]);
+                            if (normalized && normalized.length >= 10) {
+                                numbers.push(normalized);
+                            }
+                        }
+                    }
+                    
+                    // Remove duplicates
+                    var uniqueNumbers = [];
+                    var seen = {};
+                    for (var i = 0; i < numbers.length; i++) {
+                        if (!seen[numbers[i]]) {
+                            uniqueNumbers.push(numbers[i]);
+                            seen[numbers[i]] = true;
+                        }
+                    }
+                    
+                    resolve(uniqueNumbers);
+                } catch (err) {
+                    reject('Excel parse error: ' + err.message);
+                }
+            };
+            reader.onerror = function() {
+                reject('File read error');
+            };
+            reader.readAsBinaryString(file);
+        } else {
+            reject('Unsupported file format: ' + extension);
+        }
+    });
+}
+
+// Parse import file for suppression comparison
+function parseImportForSuppressionCheck(file, csvMapping) {
+    return new Promise(function(resolve, reject) {
+        var numbers = [];
+        var extension = file.name.split('.').pop().toLowerCase();
+        
+        // Get the phone column from CSV mapping
+        var phoneColumn = 'phone';
+        if (csvMapping) {
+            try {
+                var mapping = typeof csvMapping === 'string' ? JSON.parse(csvMapping) : csvMapping;
+                phoneColumn = mapping.phone || mapping.number || 'phone';
+            } catch (e) {
+                console.log('Error parsing CSV mapping:', e);
+            }
+        }
+        
+        if (extension === 'csv') {
+            if (typeof Papa === 'undefined') {
+                reject('PapaParse library not loaded');
+                return;
+            }
+            
+            Papa.parse(file, {
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    console.log('Import CSV parsed for suppression check, rows:', results.data.length);
+                    
+                    results.data.forEach(function(row) {
+                        // Try mapped column first, then common names
+                        var phoneValue = row[phoneColumn] || 
+                                        row.phone || row.Phone || row.PHONE || 
+                                        row.number || row.Number || row.NUMBER ||
+                                        Object.values(row)[0];
+                        
+                        if (phoneValue) {
+                            var normalized = normalizeUSPhoneNumber(phoneValue);
+                            if (normalized && normalized.length >= 10) {
+                                numbers.push(normalized);
+                            }
+                        }
+                    });
+                    
+                    resolve(numbers);
+                },
+                error: function(error) {
+                    reject('CSV parse error: ' + error.message);
+                }
+            });
+        } else if (extension === 'xlsx' || extension === 'xls') {
+            if (typeof XLSX === 'undefined') {
+                reject('XLSX library not loaded');
+                return;
+            }
+            
+            var reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    var workbook = XLSX.read(e.target.result, { type: 'binary' });
+                    var firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    var data = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+                    
+                    // Find phone column
+                    var phoneColIndex = 0;
+                    if (data.length > 0 && Array.isArray(data[0])) {
+                        var headers = data[0];
+                        for (var h = 0; h < headers.length; h++) {
+                            var headerStr = String(headers[h]).toLowerCase();
+                            if (headerStr === phoneColumn.toLowerCase() ||
+                                headerStr.indexOf('phone') !== -1 || 
+                                headerStr.indexOf('number') !== -1) {
+                                phoneColIndex = h;
+                                break;
+                            }
+                        }
+                    }
+                    
+                    for (var r = 1; r < data.length; r++) {
+                        if (data[r] && data[r][phoneColIndex]) {
+                            var normalized = normalizeUSPhoneNumber(data[r][phoneColIndex]);
+                            if (normalized && normalized.length >= 10) {
+                                numbers.push(normalized);
+                            }
+                        }
+                    }
+                    
+                    resolve(numbers);
+                } catch (err) {
+                    reject('Excel parse error: ' + err.message);
+                }
+            };
+            reader.onerror = function() {
+                reject('File read error');
+            };
+            reader.readAsBinaryString(file);
+        } else {
+            reject('Unsupported file format');
+        }
+    });
+}
+
+// Main validation function - compares suppression list with recipients
+function validateSuppressionList() {
+    var suppressionFile = document.getElementById('suppression-file').files[0];
+    var statusDiv = document.getElementById('suppression-status');
+    
+    if (!suppressionFile) {
+        showNotification('Please select a suppression list file first', 'warning', 'File Required');
+        return;
+    }
+    
+    // Show loading
+    statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>Parsing suppression list...';
+    statusDiv.style.display = 'block';
+    statusDiv.style.background = '#eff6ff';
+    statusDiv.style.color = '#1e40af';
+    
+    // Parse suppression file
+    parseSuppressionFile(suppressionFile)
+        .then(function(suppNumbers) {
+            suppressionNumbers = suppNumbers;
+            console.log('Suppression list loaded:', suppNumbers.length, 'numbers');
+            
+            // Get recipient numbers based on recipient type
+            var recipientType = formData.recipientType;
+            
+            if (recipientType === 'import_xls') {
+                // Check import file
+                var importFile = document.getElementById('import-file').files[0];
+                if (!importFile) {
+                    statusDiv.innerHTML = '<i class="fas fa-exclamation-circle" style="margin-right: 0.5rem; color: #d97706;"></i>Please upload and validate your import file first.';
+                    statusDiv.style.background = '#fef3c7';
+                    statusDiv.style.color = '#92400e';
+                    return;
+                }
+                
+                // Check if file was validated and we have a group ID (large file was processed)
+                var fileSizeThreshold = 2 * 1024 * 1024; // 2MB
+                if (importFile.size > fileSizeThreshold || importedGroupId) {
+                    console.log('Large file mode - using backend comparison');
+                    
+                    // Check if import has completed
+                    if (!importFileValidated || !importedGroupId) {
+                        statusDiv.innerHTML = '<i class="fas fa-exclamation-circle" style="margin-right: 0.5rem; color: #d97706;"></i>Please wait for the import file to finish processing first, then try again.';
+                        statusDiv.style.background = '#fef3c7';
+                        statusDiv.style.color = '#92400e';
+                        return;
+                    }
+                    
+                    // Use backend API to compare suppression list with imported contacts
+                    statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>Comparing ' + suppNumbers.length + ' suppression numbers with imported contacts...';
+                    
+                    checkSuppressionViaBackend(suppNumbers, importedGroupId);
+                    return;
+                }
+                
+                // Small file - do client-side comparison
+                statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>Loaded ' + suppNumbers.length + ' numbers. Checking for matches...';
+                
+                var csvMapping = document.getElementById('csv_mapping').value;
+                parseImportForSuppressionCheck(importFile, csvMapping)
+                    .then(function(recipientNumbers) {
+                        checkSuppressionMatches(suppNumbers, recipientNumbers);
+                    })
+                    .catch(function(err) {
+                        console.error('Import parse error:', err);
+                        // Fallback to backend filtering on parse error
+                        console.log('Client-side parse failed, falling back to backend filtering');
+                        suppressedContactsToRemove = suppNumbers.slice();
+                        window.suppressedContactsToRemove = suppressedContactsToRemove;
+                        
+                        statusDiv.innerHTML = '<i class="fas fa-check-circle" style="margin-right: 0.5rem; color: #059669;"></i><strong>' + suppNumbers.length + '</strong> numbers loaded. These will be filtered during campaign processing.';
+                        statusDiv.style.background = '#dcfce7';
+                        statusDiv.style.color = '#15803d';
+                    });
+            } else if (recipientType === 'paste_number') {
+                statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>Loaded ' + suppNumbers.length + ' numbers. Checking for matches...';
+                
+                // Parse pasted numbers
+                var pasteText = document.getElementById('paste-numbers').value;
+                var recipientNumbers = [];
+                var lines = pasteText.split(/[\n\r,]+/);
+                
+                for (var i = 0; i < lines.length; i++) {
+                    var normalized = normalizeUSPhoneNumber(lines[i].trim());
+                    if (normalized && normalized.length >= 10) {
+                        recipientNumbers.push(normalized);
+                    }
+                }
+                
+                checkSuppressionMatches(suppNumbers, recipientNumbers);
+            } else if (recipientType === 'group') {
+                // For groups, store suppression numbers for backend filtering
+                suppressedContactsToRemove = suppNumbers.slice();
+                window.suppressedContactsToRemove = suppressedContactsToRemove;
+                
+                statusDiv.innerHTML = '<i class="fas fa-check-circle" style="margin-right: 0.5rem; color: #059669;"></i><strong>' + suppNumbers.length + '</strong> numbers loaded from suppression list. These will be filtered during campaign processing.';
+                statusDiv.style.background = '#dcfce7';
+                statusDiv.style.color = '#15803d';
+            }
+        })
+        .catch(function(err) {
+            console.error('Suppression parse error:', err);
+            statusDiv.innerHTML = '<i class="fas fa-times-circle" style="margin-right: 0.5rem; color: #dc2626;"></i>Error parsing suppression file: ' + err;
+            statusDiv.style.background = '#fef2f2';
+            statusDiv.style.color = '#dc2626';
+        });
+}
+
+// Compare suppression list with recipient numbers
+function checkSuppressionMatches(suppNumbers, recipientNumbers) {
+    var statusDiv = document.getElementById('suppression-status');
+    var matchedNumbers = [];
+    
+    // Create lookup set from suppression numbers
+    var suppSet = {};
+    for (var i = 0; i < suppNumbers.length; i++) {
+        suppSet[suppNumbers[i]] = true;
+    }
+    
+    // Find matches
+    for (var j = 0; j < recipientNumbers.length; j++) {
+        if (suppSet[recipientNumbers[j]]) {
+            matchedNumbers.push(recipientNumbers[j]);
+        }
+    }
+    
+    // Remove duplicates from matches
+    var uniqueMatches = [];
+    var seenMatches = {};
+    for (var k = 0; k < matchedNumbers.length; k++) {
+        if (!seenMatches[matchedNumbers[k]]) {
+            uniqueMatches.push(matchedNumbers[k]);
+            seenMatches[matchedNumbers[k]] = true;
+        }
+    }
+    
+    suppressionMatchedNumbers = uniqueMatches;
+    
+    console.log('Suppression check complete:', uniqueMatches.length, 'matches out of', recipientNumbers.length, 'recipients');
+    
+    if (uniqueMatches.length > 0) {
+        // Show alert modal
+        var matchPercent = ((uniqueMatches.length / recipientNumbers.length) * 100).toFixed(1);
+        showSuppressionMatchAlert(uniqueMatches, matchPercent, recipientNumbers.length);
+        
+        statusDiv.innerHTML = '<i class="fas fa-exclamation-triangle" style="margin-right: 0.5rem; color: #dc2626;"></i><strong>' + uniqueMatches.length + '</strong> suppressed contacts found! (' + matchPercent + '%)';
+        statusDiv.style.background = '#fef2f2';
+        statusDiv.style.color = '#dc2626';
+    } else {
+        // No matches - success
+        statusDiv.innerHTML = '<i class="fas fa-check-circle" style="margin-right: 0.5rem; color: #059669;"></i>No matches found. Your suppression list has been validated.';
+        statusDiv.style.background = '#dcfce7';
+        statusDiv.style.color = '#15803d';
+        
+        showNotification('No suppressed contacts found in your recipient list!', 'success', 'Validation Complete');
+    }
+}
+
+// Check suppression list via backend API (for large files)
+function checkSuppressionViaBackend(suppNumbers, groupId) {
+    var statusDiv = document.getElementById('suppression-status');
+    
+    var formData = new FormData();
+    formData.append('group_id', groupId);
+    formData.append('suppression_numbers', JSON.stringify(suppNumbers));
+    formData.append('_token', '{{ csrf_token() }}');
+    
+    fetch('{{ route("customer.campaign.check.suppression") }}', {
+        method: 'POST',
+        body: formData
+    })
+    .then(function(response) { return response.json(); })
+    .then(function(data) {
+        if (data.error) {
+            statusDiv.innerHTML = '<i class="fas fa-times-circle" style="margin-right: 0.5rem; color: #dc2626;"></i>Error: ' + data.error;
+            statusDiv.style.background = '#fef2f2';
+            statusDiv.style.color = '#dc2626';
+            return;
+        }
+        
+        console.log('Backend suppression check complete:', data.match_count, 'matches out of', data.total_contacts, 'contacts');
+        
+        if (data.match_count > 0) {
+            // Store matched numbers for removal
+            suppressionMatchedNumbers = data.matches;
+            
+            // Show alert modal
+            showSuppressionMatchAlert(data.matches, data.match_percent, data.total_contacts);
+            
+            statusDiv.innerHTML = '<i class="fas fa-exclamation-triangle" style="margin-right: 0.5rem; color: #dc2626;"></i><strong>' + data.match_count + '</strong> suppressed contacts found! (' + data.match_percent + '%)';
+            statusDiv.style.background = '#fef2f2';
+            statusDiv.style.color = '#dc2626';
+        } else {
+            // No matches - success
+            statusDiv.innerHTML = '<i class="fas fa-check-circle" style="margin-right: 0.5rem; color: #059669;"></i>No matches found. Your suppression list has been validated against ' + data.total_contacts + ' contacts.';
+            statusDiv.style.background = '#dcfce7';
+            statusDiv.style.color = '#15803d';
+            
+            showNotification('No suppressed contacts found in your recipient list!', 'success', 'Validation Complete');
+        }
+    })
+    .catch(function(err) {
+        console.error('Backend suppression check error:', err);
+        statusDiv.innerHTML = '<i class="fas fa-times-circle" style="margin-right: 0.5rem; color: #dc2626;"></i>Error checking suppression list. Please try again.';
+        statusDiv.style.background = '#fef2f2';
+        statusDiv.style.color = '#dc2626';
+    });
+}
+
+// Show suppression match alert modal
+function showSuppressionMatchAlert(matchedNumbers, matchPercent, totalRecipients) {
+    var modal = document.getElementById('suppression-alert-modal');
+    var countSpan = document.getElementById('suppression-match-count');
+    var percentSpan = document.getElementById('suppression-match-percent');
+    var numbersDisplay = document.getElementById('suppression-numbers-display');
+    
+    countSpan.textContent = matchedNumbers.length;
+    percentSpan.textContent = matchPercent + '% of ' + totalRecipients + ' recipients';
+    
+    // Display up to 20 matched numbers
+    var displayNumbers = matchedNumbers.slice(0, 20);
+    var displayHtml = '';
+    for (var i = 0; i < displayNumbers.length; i++) {
+        displayHtml += displayNumbers[i];
+        if (i < displayNumbers.length - 1) displayHtml += ', ';
+    }
+    if (matchedNumbers.length > 20) {
+        displayHtml += '... and ' + (matchedNumbers.length - 20) + ' more';
+    }
+    numbersDisplay.textContent = displayHtml;
+    
+    modal.style.display = 'flex';
+}
+
+// Close suppression modal
+function closeSuppressionModal() {
+    document.getElementById('suppression-alert-modal').style.display = 'none';
+}
+
+// Remove suppressed numbers from recipient list
+function removeSuppressedNumbers() {
+    var statusDiv = document.getElementById('suppression-status');
+    
+    if (formData.recipientType === 'paste_number') {
+        // Remove from paste textarea
+        var pasteTextarea = document.getElementById('paste-numbers');
+        var pasteText = pasteTextarea.value;
+        var lines = pasteText.split(/[\n\r]+/);
+        var filteredLines = [];
+        
+        // Create lookup for matched numbers
+        var matchedSet = {};
+        for (var i = 0; i < suppressionMatchedNumbers.length; i++) {
+            matchedSet[suppressionMatchedNumbers[i]] = true;
+        }
+        
+        // Filter out matched numbers
+        for (var j = 0; j < lines.length; j++) {
+            var normalized = normalizeUSPhoneNumber(lines[j].trim());
+            if (!matchedSet[normalized]) {
+                filteredLines.push(lines[j]);
+            }
+        }
+        
+        pasteTextarea.value = filteredLines.join('\n');
+        updateContactCount();
+        
+        statusDiv.innerHTML = '<i class="fas fa-check-circle" style="margin-right: 0.5rem; color: #059669;"></i>Removed ' + suppressionMatchedNumbers.length + ' suppressed contacts from paste.';
+        statusDiv.style.background = '#dcfce7';
+        statusDiv.style.color = '#15803d';
+        
+        showNotification('Removed ' + suppressionMatchedNumbers.length + ' suppressed contacts!', 'success', 'Contacts Removed');
+        
+    } else if (formData.recipientType === 'import_xls') {
+        // Store matched contacts for backend filtering
+        suppressedContactsToRemove = suppressionMatchedNumbers.slice();
+        window.suppressedContactsToRemove = suppressedContactsToRemove;
+        
+        // Update contact count display
+        var importCountSpan = document.getElementById('import-contact-count');
+        var currentCount = parseInt(importCountSpan.textContent) || 0;
+        var newCount = Math.max(0, currentCount - suppressionMatchedNumbers.length);
+        importCountSpan.textContent = newCount;
+        
+        statusDiv.innerHTML = '<i class="fas fa-check-circle" style="margin-right: 0.5rem; color: #059669;"></i>Marked ' + suppressionMatchedNumbers.length + ' contacts for exclusion. They will be skipped during campaign creation.';
+        statusDiv.style.background = '#dcfce7';
+        statusDiv.style.color = '#15803d';
+        
+        showNotification('Marked ' + suppressionMatchedNumbers.length + ' contacts for exclusion!', 'success', 'Contacts Marked');
+    }
+    
+    suppressionMatchedNumbers = [];
+    closeSuppressionModal();
+}
+
+// Continue without removing suppressed numbers
+function continueWithSuppressed() {
+    var statusDiv = document.getElementById('suppression-status');
+    
+    statusDiv.innerHTML = '<i class="fas fa-info-circle" style="margin-right: 0.5rem; color: #d97706;"></i>Proceeding with ' + suppressionMatchedNumbers.length + ' suppressed contacts included.';
+    statusDiv.style.background = '#fef3c7';
+    statusDiv.style.color = '#92400e';
+    
+    suppressionMatchedNumbers = [];
+    suppressedContactsToRemove = [];
+    window.suppressedContactsToRemove = [];
+    
+    closeSuppressionModal();
+}
+
+// Initialize suppression file input listener
+document.addEventListener('DOMContentLoaded', function() {
+    var suppressionInput = document.getElementById('suppression-file');
+    if (suppressionInput) {
+        suppressionInput.addEventListener('change', function() {
+            handleSuppressionFileSelect(this);
+        });
+    }
+});
+
+// ============================================
+// END SUPPRESSION LIST FUNCTIONALITY
+// ============================================
 
 function showStep(stepNumber) {
     // Hide all steps
@@ -1935,6 +2616,16 @@ function sendCampaign() {
                     form.appendChild(mappingInput);
                     console.log('✅ Added CSV mapping data to form:', csvMappingInput.value);
                 }
+
+                // Add suppressed contacts if any (from suppression list feature)
+                if (window.suppressedContactsToRemove && window.suppressedContactsToRemove.length > 0) {
+                    const suppressedInput = document.createElement('input');
+                    suppressedInput.type = 'hidden';
+                    suppressedInput.name = 'suppressed_contacts';
+                    suppressedInput.value = JSON.stringify(window.suppressedContactsToRemove);
+                    form.appendChild(suppressedInput);
+                    console.log('✅ Added suppressed contacts to form:', window.suppressedContactsToRemove.length, 'contacts');
+                }
             }
         }
 
@@ -2472,7 +3163,8 @@ function pollImportProgress(groupId, fileId, pollCount = 0) {
                 // Mark file as validated for large files too
                 importFileValidated = true;
                 validatedFileName = document.getElementById('import-file').files[0]?.name;
-                console.log('✅ Large file marked as validated:', validatedFileName);
+                importedGroupId = groupId; // Store for suppression list check
+                console.log('✅ Large file marked as validated:', validatedFileName, 'groupId:', groupId);
 
             } else if (data.failed) {
                 // Import failed

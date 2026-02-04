@@ -47,6 +47,7 @@ class LargeExcelImportJob implements ShouldQueue
     public $from_selected_type;
     public $message_files;
     public $csv_mapping;
+    public $suppressed_contacts;
 
     /**
      * Job timeout - 30 minutes for large imports
@@ -72,7 +73,8 @@ class LargeExcelImportJob implements ShouldQueue
         $end_time,
         $from_selected_type = 'sms',
         $message_files = [],
-        $csv_mapping = null
+        $csv_mapping = null,
+        $suppressed_contacts = []
     ) {
         $this->customer_id = $customer_id;
         $this->campaign_id = $campaign_id;
@@ -88,6 +90,7 @@ class LargeExcelImportJob implements ShouldQueue
         $this->from_selected_type = $from_selected_type;
         $this->message_files = $message_files;
         $this->csv_mapping = $csv_mapping;
+        $this->suppressed_contacts = $suppressed_contacts;
     }
 
     public function handle()
@@ -152,7 +155,8 @@ class LargeExcelImportJob implements ShouldQueue
                     $this->end_time,
                     $this->from_selected_type,
                     $this->message_files,
-                    $this->csv_mapping
+                    $this->csv_mapping,
+                    $this->suppressed_contacts
                 ),
                 $this->file_path
             );

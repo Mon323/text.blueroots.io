@@ -46,13 +46,14 @@ class RawCampaignContactsImport implements ToCollection, SkipsOnError, WithChunk
     public $from_selected_type;
     public $message_files;
     public $csv_mapping;
+    public $suppressed_contacts;  // Array of phone numbers to exclude (from suppression list feature)
 
     private $headerRow = null;
     private $headerMapping = [];
     private $isFirstChunk = true;
     private $processedPhoneNumbers = []; // Track phone numbers across ALL chunks to prevent duplicates
 
-    public function __construct($customer, $campaign_id, $group_id, $from,$find_gateway_id, $body, $start_date, $end_date, $start_time, $end_time, $from_selected_type = 'sms', $message_files = [], $csv_mapping = null)
+    public function __construct($customer, $campaign_id, $group_id, $from,$find_gateway_id, $body, $start_date, $end_date, $start_time, $end_time, $from_selected_type = 'sms', $message_files = [], $csv_mapping = null, $suppressed_contacts = [])
     {
         $this->auth_user = $customer;
         $this->campaign_id = $campaign_id;
@@ -67,12 +68,14 @@ class RawCampaignContactsImport implements ToCollection, SkipsOnError, WithChunk
         $this->from_selected_type = $from_selected_type;
         $this->message_files = $message_files;
         $this->csv_mapping = $csv_mapping;
+        $this->suppressed_contacts = is_array($suppressed_contacts) ? $suppressed_contacts : [];
 
         Log::info('RawCampaignContactsImport initialized', [
             'campaign_id' => $campaign_id,
             'group_id' => $group_id,
             'has_csv_mapping' => !empty($csv_mapping),
-            'csv_mapping' => $csv_mapping
+            'csv_mapping' => $csv_mapping,
+            'suppressed_contacts_count' => count($this->suppressed_contacts)
         ]);
     }
 
@@ -184,6 +187,12 @@ class RawCampaignContactsImport implements ToCollection, SkipsOnError, WithChunk
                     }
                     // Mark this phone number as processed
                     $this->processedPhoneNumbers[$finalNumber] = true;
+
+                    // Check if this number is in the suppressed contacts list
+                    if (!empty($this->suppressed_contacts) && in_array($finalNumber, $this->suppressed_contacts)) {
+                        Log::info('Skipping suppressed contact', ['number' => $finalNumber, 'phone' => $phoneNumber]);
+                        continue; // Skip this contact - it's in the suppression list
+                    }
 
                     $data[$i]['contact_dial_code'] = $dialCode;
                     $data[$i]['number'] = $finalNumber;

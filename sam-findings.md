@@ -55,4 +55,109 @@ CREATE INDEX idx_message_id ON sms_queues (message_id);
 
 ---
 
-*Last updated: 2026-01-24*
+## 2026-02-04: Suppression List Feature + CPU Load Management
+
+### 1. Suppression List Feature - IMPLEMENTED
+
+Re-implemented the suppression list feature that allows users to upload a list of phone numbers to exclude from campaigns.
+
+#### Files Modified
+- `resources/views/customer/campaign/create-beta.blade.php` - Added UI and JavaScript
+- `app/Http/Controllers/Customer/CampaignController.php` - Added `checkSuppressionList()` backend API
+- `app/Imports/RawCampaignContactsImport.php` - Added filtering logic for suppressed contacts
+- `app/Jobs/LargeExcelImportJob.php` - Pass suppressed contacts to import job
+- `routes/web.php` - Added route `/campaigns/check/suppression`
+
+#### How It Works
+1. User uploads import file (validates via Check Duplicates)
+2. User uploads suppression list file (CSV/Excel with phone numbers)
+3. User clicks "Validate & Check"
+4. **Small files (<2MB):** Client-side JavaScript comparison
+5. **Large files (>2MB):** Backend API `/campaigns/check/suppression` compares against imported group
+6. Modal shows matches - user can "Remove Matched Contacts" or "Proceed Anyway"
+7. On campaign creation, suppressed contacts are filtered out during import
+
+---
+
+### 2. High CPU Load Fix - RESOLVED
+
+#### Problem
+System load was **48+** with **92% CPU usage** during campaign sending, making website slow.
+
+#### Root Cause
+- 25 fair queue workers + 2 general queue workers running without CPU limits
+- Campaign using personalized tags (`{first_name}`, `{last_name}`) + link tracking
+- Each message unique = cannot bulk send = 1 API call per message
+- 8 CPU cores overloaded
+
+#### Fix Applied
+Added CPU limits to queue containers in `docker-compose.yml`:
+
+```yaml
+# Fair queue workers (25 replicas)
+queue-fair:
+  deploy:
+    resources:
+      limits:
+        cpus: '0.3'
+        memory: 2G
+
+# General queue workers
+queue:
+  deploy:
+    resources:
+      limits:
+        cpus: '0.5'
+        memory: 2G
+```
+
+#### Applied to Running Containers
+```bash
+# Fair queue workers
+for i in {1..25}; do docker update --cpus="0.3" nexus-sms-queue-fair-$i; done
+
+# General queue workers
+docker update --cpus="0.5" nexus-sms-queue-1
+docker update --cpus="0.5" nexus-sms-queue-2
+```
+
+#### Results
+| Metric | Before | After |
+|--------|--------|-------|
+| System Load | 48 | ~12 |
+| CPU Usage | 92% (uncontrolled) | 92% (controlled per container) |
+| Website | Slow/unresponsive | Fast/responsive |
+| Send Speed | Very fast | Moderate (~30-150/min) |
+
+---
+
+### 3. Customer Number Added - Shri Thanedar
+
+Added phone number `13139308998` for customer Shri Thanedar (ID: 28):
+
+```sql
+-- Added to numbers table (ID: 22)
+INSERT INTO numbers (number, status, sms_capability, mms_capability, voice_capability, dynamic_gateway_id)
+VALUES ('13139308998', 'active', 'yes', 'yes', 'yes', 1);
+
+-- Linked to customer_numbers table (ID: 49)
+INSERT INTO customer_numbers (customer_id, number_id, number, is_default, dynamic_gateway_id)
+VALUES (28, 22, '13139308998', 'yes', 1);
+```
+
+---
+
+### Summary of Changes
+
+| File | Change |
+|------|--------|
+| `docker-compose.yml` | Added CPU limits: queue-fair=0.3, queue=0.5 |
+| `create-beta.blade.php` | Suppression list UI + JavaScript functions |
+| `CampaignController.php` | `checkSuppressionList()` API endpoint |
+| `RawCampaignContactsImport.php` | Filter suppressed contacts during import |
+| `LargeExcelImportJob.php` | Pass suppressed contacts parameter |
+| `routes/web.php` | Added suppression check route |
+
+---
+
+*Last updated: 2026-02-04*

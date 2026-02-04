@@ -555,6 +555,7 @@ Route::group(['as' => 'customer.', 'middleware' => ['auth:customer', 'email.veri
             Route::post('/campaigns/status', 'CampaignController@status')->name('campaign.status');
             Route::any('/campaigns/check/duplicates', 'CampaignController@checkDuplicates')->name('campaign.check.duplicate_numbers');
             Route::get('/campaigns/check/import-progress', 'CampaignController@checkImportProgress')->name('campaign.check.import.progress');
+            Route::post('/campaigns/check/suppression', 'CampaignController@checkSuppressionList')->name('campaign.check.suppression');
 
 
             //        Get Senders

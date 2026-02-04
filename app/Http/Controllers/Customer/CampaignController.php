@@ -1093,6 +1093,19 @@ class CampaignController extends Controller
                 $importContact->name = $request->title;
                 $importContact->save();
 
+                // Parse suppressed contacts if provided (from suppression list feature)
+                $suppressedContacts = [];
+                if ($request->has('suppressed_contacts') && $request->suppressed_contacts) {
+                    $suppressedContacts = json_decode($request->suppressed_contacts, true);
+                    if (!is_array($suppressedContacts)) {
+                        $suppressedContacts = [];
+                    }
+                    Log::info('Suppressed contacts received', [
+                        'count' => count($suppressedContacts),
+                        'contacts' => array_slice($suppressedContacts, 0, 10) // Log first 10 for debugging
+                    ]);
+                }
+
                 if ($request->hasFile('import_xls')) {
                     $data = $request->file('import_xls');
                     $fileName = $importContact->id . '.' . $data->getClientOriginalExtension();
@@ -1136,7 +1149,8 @@ class CampaignController extends Controller
                             $request->end_time,
                             $request->from_selected_type ?? 'sms',
                             $messageFiles,
-                            $csvMapping
+                            $csvMapping,
+                            $suppressedContacts
                         )->onQueue('default');
 
                         // Update campaign status
@@ -1195,12 +1209,13 @@ class CampaignController extends Controller
                         // Use RawCampaignContactsImport to handle files with 20+ columns
                         // This avoids WithHeadingRow issues and uses manual header parsing
                         try {
-                            Excel::import(new RawCampaignContactsImport($customer, $campaign->id, $importContact->id, $from, $find_gateway_id, $request->template_body, $request->start_date, $request->end_date, $request->start_time, $request->end_time, $request->from_selected_type ?? 'sms', $messageFiles, $csvMapping), $file_url);
+                            Excel::import(new RawCampaignContactsImport($customer, $campaign->id, $importContact->id, $from, $find_gateway_id, $request->template_body, $request->start_date, $request->end_date, $request->start_time, $request->end_time, $request->from_selected_type ?? 'sms', $messageFiles, $csvMapping, $suppressedContacts), $file_url);
 
                             Log::info('Campaign import dispatched with RawCampaignContactsImport', [
                                 'campaign_id' => $campaign->id,
                                 'file' => $file_url,
-                                'has_csv_mapping' => !empty($csvMapping)
+                                'has_csv_mapping' => !empty($csvMapping),
+                                'suppressed_contacts_count' => count($suppressedContacts)
                             ]);
                         } catch (\Exception $importEx) {
                             // Check if this is an OLE file format error
@@ -1231,14 +1246,15 @@ class CampaignController extends Controller
                                 ]);
 
                                 // Retry import with CSV file
-                                Excel::import(new RawCampaignContactsImport($customer, $campaign->id, $importContact->id, $from, $find_gateway_id, $request->template_body, $request->start_date, $request->end_date, $request->start_time, $request->end_time, $request->from_selected_type ?? 'sms', $messageFiles, $csvMapping), $csvPath);
+                                Excel::import(new RawCampaignContactsImport($customer, $campaign->id, $importContact->id, $from, $find_gateway_id, $request->template_body, $request->start_date, $request->end_date, $request->start_time, $request->end_time, $request->from_selected_type ?? 'sms', $messageFiles, $csvMapping, $suppressedContacts), $csvPath);
 
                                 // Clean up original file
                                 @unlink($file_url);
 
                                 Log::info('Campaign import completed after CloudConvert conversion', [
                                     'campaign_id' => $campaign->id,
-                                    'file' => $csvPath
+                                    'file' => $csvPath,
+                                    'suppressed_contacts_count' => count($suppressedContacts)
                                 ]);
                             } else {
                                 // Re-throw other exceptions
@@ -1861,6 +1877,102 @@ class CampaignController extends Controller
             'failed' => $group->import_status === 'failed',
             'fail_message' => $group->import_fail_message,
             'duplicate_stats' => $duplicateStats // NEW: Show duplicate stats if available
+        ]);
+    }
+
+    /**
+     * Check suppression list against imported contacts (for large file support)
+     * Called after large file import completes to compare suppression numbers
+     */
+    public function checkSuppressionList(Request $request)
+    {
+        $groupId = $request->input('group_id');
+        $suppressionNumbersRaw = $request->input('suppression_numbers');
+
+        if (!$groupId) {
+            return response()->json(['error' => 'Group ID required'], 400);
+        }
+
+        // Parse JSON string if needed
+        $suppressionNumbers = $suppressionNumbersRaw;
+        if (is_string($suppressionNumbersRaw)) {
+            $suppressionNumbers = json_decode($suppressionNumbersRaw, true);
+        }
+
+        if (!$suppressionNumbers || !is_array($suppressionNumbers)) {
+            Log::error('checkSuppressionList: Invalid suppression numbers', [
+                'raw_type' => gettype($suppressionNumbersRaw),
+                'raw_value' => is_string($suppressionNumbersRaw) ? substr($suppressionNumbersRaw, 0, 200) : $suppressionNumbersRaw
+            ]);
+            return response()->json(['error' => 'Suppression numbers array required'], 400);
+        }
+
+        Log::info('checkSuppressionList called', [
+            'group_id' => $groupId,
+            'suppression_count' => count($suppressionNumbers)
+        ]);
+
+        $group = Group::find($groupId);
+        if (!$group) {
+            return response()->json(['error' => 'Group not found'], 404);
+        }
+
+        // Get all contact phone numbers from the imported group
+        $contactIds = ContactGroup::where('group_id', $groupId)->pluck('contact_id');
+        $contactNumbers = Contact::whereIn('id', $contactIds)->pluck('number')->toArray();
+
+        Log::info('Comparing suppression list with contacts', [
+            'group_id' => $groupId,
+            'contact_count' => count($contactNumbers),
+            'suppression_count' => count($suppressionNumbers)
+        ]);
+
+        // Create lookup set from suppression numbers (normalized)
+        $suppressionSet = [];
+        foreach ($suppressionNumbers as $num) {
+            // Normalize to 11-digit US format
+            $clean = preg_replace('/[^0-9]/', '', $num);
+            if (strlen($clean) == 10) {
+                $clean = '1' . $clean;
+            }
+            if (strlen($clean) >= 10) {
+                $suppressionSet[$clean] = true;
+            }
+        }
+
+        // Find matches
+        $matchedNumbers = [];
+        foreach ($contactNumbers as $contactNum) {
+            // Normalize contact number
+            $clean = preg_replace('/[^0-9]/', '', $contactNum);
+            if (strlen($clean) == 10) {
+                $clean = '1' . $clean;
+            }
+            if (isset($suppressionSet[$clean])) {
+                $matchedNumbers[] = $contactNum;
+            }
+        }
+
+        // Remove duplicates
+        $uniqueMatches = array_unique($matchedNumbers);
+
+        Log::info('Suppression check complete', [
+            'group_id' => $groupId,
+            'matches_found' => count($uniqueMatches),
+            'total_contacts' => count($contactNumbers),
+            'suppression_list_size' => count($suppressionNumbers)
+        ]);
+
+        $matchPercent = count($contactNumbers) > 0
+            ? round((count($uniqueMatches) / count($contactNumbers)) * 100, 1)
+            : 0;
+
+        return response()->json([
+            'success' => true,
+            'matches' => array_values($uniqueMatches),
+            'match_count' => count($uniqueMatches),
+            'total_contacts' => count($contactNumbers),
+            'match_percent' => $matchPercent
         ]);
     }
 
