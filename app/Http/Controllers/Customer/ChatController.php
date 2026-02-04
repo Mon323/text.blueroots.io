@@ -992,15 +992,13 @@ class ChatController extends Controller
         if($customer->type=='staff') {
             $staffCampaign=AssignStaffContact::where('staff_id', $customer->id)->pluck('campaign_id');
             $chats = MessageLog::whereIn('campaign_id', $staffCampaign)->where(function ($q) use ($phoneVariations) {
-                $q->whereIn('to', $phoneVariations);
-            })->orWhere(function ($q) use ($phoneVariations) {
-                $q->whereIn('from', $phoneVariations);
+                $q->whereIn('to', $phoneVariations)
+                  ->orWhereIn('from', $phoneVariations);
             })->orderByDesc('created_at')->limit($no_of_data)->get(['id', 'is_read', 'body', 'to', 'from', 'type', 'created_at', 'updated_at', 'status', 'message_files'])->toArray();
         }else{
             $chats = auth('customer')->user()->message_logs()->where(function ($q) use ($phoneVariations) {
-                $q->whereIn('to', $phoneVariations);
-            })->orWhere(function ($q) use ($phoneVariations) {
-                $q->whereIn('from', $phoneVariations);
+                $q->whereIn('to', $phoneVariations)
+                  ->orWhereIn('from', $phoneVariations);
             })->orderByDesc('created_at')->limit($no_of_data)->get(['id', 'is_read', 'body', 'to', 'from', 'type', 'created_at', 'updated_at', 'status', 'message_files'])->toArray();
         }
 
@@ -1015,6 +1013,7 @@ class ChatController extends Controller
                 $chat['updated_at'] = \Carbon\Carbon::parse($chat['updated_at'], config('app.timezone'))->utc()->toISOString();
             }
         }
+        unset($chat); // IMPORTANT: Unset reference to avoid PHP foreach reference bug
 
         // ENHANCEMENT: Add inbound messages to chat conversation
         $inboundMessages = DB::table('inbound_messages')->where('customer_id', $customer->id)->where(function ($q) use ($phoneVariations) {
@@ -1107,6 +1106,7 @@ class ChatController extends Controller
                 $chat['body'] = nl2br($chat['body']);
             }
         }
+        unset($chat); // IMPORTANT: Unset reference to avoid PHP foreach reference bug
 
         $contact_id = auth('customer')->user()->contacts()->select('id','first_name','last_name','label_id','address')->where('number',  getPhoneNumberWithoutDialCode($request->number))->orWhere('number', str_replace('+', '', $request->number))->orWhere('number', "+" . str_replace('+', '', $request->number))->orWhere('number', "+1" . str_replace('+', '', $request->number))->orderBy('id', 'desc')->first();
 

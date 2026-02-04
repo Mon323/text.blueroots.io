@@ -147,6 +147,67 @@ VALUES (28, 22, '13139308998', 'yes', 1);
 
 ---
 
+### 4. Chat Beta - Message Duplication Bug Fix - RESOLVED
+
+#### Problem
+In Chat Beta, when sending a new message to a contact that only had 1 campaign message:
+- The campaign message **vanished**
+- The new message appeared **twice** (same ID shown twice)
+
+#### Root Cause: PHP Foreach Reference Bug
+
+The `get_data()` function in `ChatController.php` had multiple `foreach` loops using references:
+
+```php
+foreach ($chats as &$chat) {
+    // modify $chat
+}
+// $chat still points to LAST element!
+```
+
+When you use `&$chat` (reference), PHP keeps `$chat` pointing to the last array element even after the loop ends. Any subsequent code that accidentally uses `$chat` will corrupt the last element.
+
+In this case:
+1. First foreach loop normalized timestamps (using `&$chat`)
+2. After loop, `$chat` still pointed to last message
+3. Second foreach loop processed message_files (also using `&$chat`)
+4. The reference caused the last message to get corrupted/duplicated
+
+#### Fix Applied
+Added `unset($chat);` after each foreach loop that uses a reference:
+
+```php
+foreach ($chats as &$chat) {
+    // modify $chat
+}
+unset($chat);  // IMPORTANT: Break the reference!
+```
+
+#### Files Modified
+- `app/Http/Controllers/Customer/ChatController.php` - Added `unset($chat)` after foreach loops
+- `resources/views/customer/conversation/beta.blade.php` - Changed sort from `updated_at` to `created_at`
+
+#### Additional Fixes
+1. **Fixed orWhere query bug** - Changed broken query that didn't properly scope customer_id:
+   ```php
+   // BEFORE (broken):
+   ->where(function ($q) { $q->whereIn('to', $phoneVariations); })
+   ->orWhere(function ($q) { $q->whereIn('from', $phoneVariations); })
+   
+   // AFTER (correct):
+   ->where(function ($q) use ($phoneVariations) {
+       $q->whereIn('to', $phoneVariations)
+         ->orWhereIn('from', $phoneVariations);
+   })
+   ```
+
+2. **Changed message sorting** - Sort by `created_at` instead of `updated_at` to maintain proper chronological order
+
+#### Lesson Learned
+Always `unset()` reference variables after foreach loops in PHP. This is a classic PHP gotcha!
+
+---
+
 ### Summary of Changes
 
 | File | Change |
@@ -157,6 +218,8 @@ VALUES (28, 22, '13139308998', 'yes', 1);
 | `RawCampaignContactsImport.php` | Filter suppressed contacts during import |
 | `LargeExcelImportJob.php` | Pass suppressed contacts parameter |
 | `routes/web.php` | Added suppression check route |
+| `ChatController.php` | Fixed foreach reference bug + orWhere query bug |
+| `beta.blade.php` | Changed message sort from updated_at to created_at |
 
 ---
 

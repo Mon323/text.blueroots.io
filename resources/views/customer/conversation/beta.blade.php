@@ -1223,8 +1223,10 @@ function displayMessages(messages, preserveScroll = false, animateNew = false) {
     }
 
     if(messages && messages.length > 0) {
-        // Sort messages chronologically by updated_at timestamp (oldest first) - same as original chat
-        const sortedMessages = messages.sort((a, b) => new Date(a.updated_at).getTime() - new Date(b.updated_at).getTime());
+        // Sort messages chronologically by created_at timestamp (oldest first)
+        var sortedMessages = messages.slice().sort(function(a, b) {
+            return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+        });
 
         sortedMessages.forEach(function(message) {
             // Determine if message is outbound or inbound based on the data structure
