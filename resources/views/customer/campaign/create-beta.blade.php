@@ -744,7 +744,7 @@ html, body {
                                 </div>
                                 <input type="radio" name="sender-type" value="number" checked style="display: none;">
                             </div>
-                            <div class="radio-item" data-type="sender_id" onclick="selectSenderType(this)">
+                            <div class="radio-item" data-type="sender_id" onclick="selectSenderType(this)" style="display: none;">
                                 <div class="radio-dot">
                                     <div class="radio-dot-inner"></div>
                                 </div>
@@ -995,17 +995,6 @@ html, body {
                             </button>
                         </div>
 
-                        <!-- Opt Out Exclusion -->
-                        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
-                            <label style="display: flex; align-items: center; cursor: pointer;">
-                                <input type="checkbox" id="excludeOptOut" name="exclude_opt_out" value="1" checked style="margin-right: 0.75rem; width: 16px; height: 16px;">
-                                <div>
-                                    <div style="font-weight: 600; color: #15803d; margin-bottom: 0.25rem;"><i class="fas fa-shield-alt" style="margin-right: 0.5rem;"></i>Exclude Opt-Out contacts</div>
-                                    <div style="font-size: 14px; color: #16a34a;">Automatically exclude contacts who have opted out (replied "STOP")</div>
-                                </div>
-                            </label>
-                        </div>
-
                         <!-- Import Results Display -->
                         <div id="importedNumbersDisplay" style="display: none; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
                             <div id="import-results-content"></div>
@@ -1028,16 +1017,47 @@ html, body {
                             <i class="fas fa-ban" style="font-size: 1.25rem; color: #d97706; margin-right: 0.75rem;"></i>
                             <div>
                                 <label style="font-weight: 600; color: #92400e; font-size: 16px; margin: 0;">Suppression List (Optional)</label>
-                                <div style="font-size: 13px; color: #b45309;">Upload a list of phone numbers to exclude from this campaign</div>
+                                <div style="font-size: 13px; color: #b45309;">Exclude contacts by uploading a file or selecting a group</div>
                             </div>
                         </div>
 
+                        <!-- Suppression Source Toggle -->
+                        <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+                            <label style="display: flex; align-items: center; cursor: pointer; padding: 0.5rem 1rem; border: 2px solid #fbbf24; border-radius: 8px; background: white;">
+                                <input type="radio" name="suppression-source" value="file" checked onchange="toggleSuppressionSource()" style="margin-right: 0.5rem;">
+                                <i class="fas fa-file-upload" style="margin-right: 0.5rem; color: #d97706;"></i>
+                                <span style="font-weight: 500; color: #92400e;">Upload File</span>
+                            </label>
+                            <label style="display: flex; align-items: center; cursor: pointer; padding: 0.5rem 1rem; border: 2px solid #fbbf24; border-radius: 8px; background: white;">
+                                <input type="radio" name="suppression-source" value="group" onchange="toggleSuppressionSource()" style="margin-right: 0.5rem;">
+                                <i class="fas fa-users" style="margin-right: 0.5rem; color: #d97706;"></i>
+                                <span style="font-weight: 500; color: #92400e;">Select Group</span>
+                            </label>
+                        </div>
+
                         <!-- File Selection -->
-                        <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+                        <div id="suppression-file-section" style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
                             <div style="flex: 1; min-width: 200px;">
                                 <input type="file" id="suppression-file" accept=".xlsx,.xls,.csv" style="width: 100%; padding: 0.75rem; border: 2px solid #fbbf24; border-radius: 8px; font-size: 14px; background: white;">
                             </div>
                             <button id="validate-suppression-btn" type="button" onclick="validateSuppressionList()" style="background: #d97706; color: white; padding: 0.75rem 1.5rem; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; white-space: nowrap; display: none;">
+                                <i class="fas fa-search" style="margin-right: 0.5rem;"></i>Validate & Check
+                            </button>
+                        </div>
+
+                        <!-- Group Selection -->
+                        <div id="suppression-group-section" style="display: none; gap: 1rem; align-items: center; flex-wrap: wrap;">
+                            <div style="flex: 1; min-width: 200px;">
+                                <select id="suppression-group-select" onchange="onSuppressionGroupChange()" style="width: 100%; padding: 0.75rem; border: 2px solid #fbbf24; border-radius: 8px; font-size: 14px; background: white;">
+                                    <option value="">-- Select a group to exclude --</option>
+                                    @isset($groups)
+                                        @foreach($groups as $group)
+                                        <option value="{{ $group->id }}" data-count="{{ $group->contacts_count }}">{{ $group->name }} ({{ $group->contacts_count }} contacts)</option>
+                                        @endforeach
+                                    @endisset
+                                </select>
+                            </div>
+                            <button id="validate-suppression-group-btn" type="button" onclick="validateSuppressionGroup()" style="background: #d97706; color: white; padding: 0.75rem 1.5rem; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; white-space: nowrap; display: none;">
                                 <i class="fas fa-search" style="margin-right: 0.5rem;"></i>Validate & Check
                             </button>
                         </div>
@@ -1876,14 +1896,38 @@ function removeSuppressedNumbers() {
         // Update contact count display
         var importCountSpan = document.getElementById('import-contact-count');
         var currentCount = parseInt(importCountSpan.textContent) || 0;
-        var newCount = Math.max(0, currentCount - suppressionMatchedNumbers.length);
+        var removedCount = suppressionMatchedNumbers.length;
+        var newCount = Math.max(0, currentCount - removedCount);
         importCountSpan.textContent = newCount;
         
-        statusDiv.innerHTML = '<i class="fas fa-check-circle" style="margin-right: 0.5rem; color: #059669;"></i>Marked ' + suppressionMatchedNumbers.length + ' contacts for exclusion. They will be skipped during campaign creation.';
+        // Update the import results display (Imported/Skipped/Total grid)
+        var resultsContent = document.getElementById('import-results-content');
+        if (resultsContent) {
+            // Find the first grid cell (Imported count) and update it
+            var gridCells = resultsContent.querySelectorAll('div[style*="text-align: center"]');
+            if (gridCells.length >= 1) {
+                var importedCell = gridCells[0];
+                var countDiv = importedCell.querySelector('div[style*="font-size: 24px"]');
+                if (countDiv) {
+                    countDiv.textContent = newCount;
+                }
+            }
+            // Update the Skipped count (add removed to skipped)
+            if (gridCells.length >= 2) {
+                var skippedCell = gridCells[1];
+                var skippedCountDiv = skippedCell.querySelector('div[style*="font-size: 24px"]');
+                if (skippedCountDiv) {
+                    var currentSkipped = parseInt(skippedCountDiv.textContent) || 0;
+                    skippedCountDiv.textContent = currentSkipped + removedCount;
+                }
+            }
+        }
+        
+        statusDiv.innerHTML = '<i class="fas fa-check-circle" style="margin-right: 0.5rem; color: #059669;"></i>Marked ' + removedCount + ' contacts for exclusion. They will be skipped during campaign creation.';
         statusDiv.style.background = '#dcfce7';
         statusDiv.style.color = '#15803d';
         
-        showNotification('Marked ' + suppressionMatchedNumbers.length + ' contacts for exclusion!', 'success', 'Contacts Marked');
+        showNotification('Marked ' + removedCount + ' contacts for exclusion!', 'success', 'Contacts Marked');
     }
     
     suppressionMatchedNumbers = [];
@@ -1914,6 +1958,200 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 });
+
+// Toggle between file upload and group selection for suppression
+function toggleSuppressionSource() {
+    var sourceRadios = document.getElementsByName('suppression-source');
+    var fileSection = document.getElementById('suppression-file-section');
+    var groupSection = document.getElementById('suppression-group-section');
+    var statusDiv = document.getElementById('suppression-status');
+    
+    var selectedSource = 'file';
+    for (var i = 0; i < sourceRadios.length; i++) {
+        if (sourceRadios[i].checked) {
+            selectedSource = sourceRadios[i].value;
+            break;
+        }
+    }
+    
+    // Reset suppression data when switching
+    suppressionNumbers = [];
+    suppressionMatchedNumbers = [];
+    suppressedContactsToRemove = [];
+    window.suppressedContactsToRemove = [];
+    
+    // Hide status
+    statusDiv.style.display = 'none';
+    
+    if (selectedSource === 'file') {
+        fileSection.style.display = 'flex';
+        groupSection.style.display = 'none';
+        // Reset file input
+        document.getElementById('suppression-file').value = '';
+        document.getElementById('validate-suppression-btn').style.display = 'none';
+    } else {
+        fileSection.style.display = 'none';
+        groupSection.style.display = 'flex';
+        // Reset group select
+        document.getElementById('suppression-group-select').value = '';
+        document.getElementById('validate-suppression-group-btn').style.display = 'none';
+    }
+}
+
+// Handle suppression group dropdown change
+function onSuppressionGroupChange() {
+    var select = document.getElementById('suppression-group-select');
+    var validateBtn = document.getElementById('validate-suppression-group-btn');
+    var statusDiv = document.getElementById('suppression-status');
+    
+    if (select.value) {
+        validateBtn.style.display = 'inline-block';
+        statusDiv.style.display = 'none';
+    } else {
+        validateBtn.style.display = 'none';
+        statusDiv.style.display = 'none';
+        suppressionNumbers = [];
+    }
+}
+
+// Validate suppression from group selection (called when clicking Validate & Check button)
+function validateSuppressionGroup() {
+    var select = document.getElementById('suppression-group-select');
+    var statusDiv = document.getElementById('suppression-status');
+    var groupId = select.value;
+    
+    if (!groupId) {
+        showNotification('Please select a suppression group first', 'warning', 'Group Required');
+        return;
+    }
+    
+    var selectedOption = select.options[select.selectedIndex];
+    var groupName = selectedOption.text;
+    
+    // Show loading status
+    statusDiv.style.display = 'block';
+    statusDiv.style.background = '#fef3c7';
+    statusDiv.style.color = '#92400e';
+    statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>Loading contacts from "' + groupName + '"...';
+    
+    // Fetch group contacts via API
+    fetch('/contacts/group/' + groupId + '/numbers', {
+        method: 'GET',
+        headers: {
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+            'Accept': 'application/json'
+        },
+        credentials: 'same-origin'
+    })
+    .then(function(response) {
+        if (!response.ok) {
+            throw new Error('HTTP ' + response.status + ': ' + response.statusText);
+        }
+        return response.json();
+    })
+    .then(function(data) {
+        if (data.success && data.numbers) {
+            suppressionNumbers = data.numbers;
+            console.log('Suppression group loaded:', data.numbers.length, 'numbers');
+            
+            // Check recipient type
+            var recipientType = formData.recipientType;
+            
+            if (recipientType === 'import_xls') {
+                var importFile = document.getElementById('import-file').files[0];
+                
+                if (!importFile || !importFileValidated) {
+                    statusDiv.innerHTML = '<i class="fas fa-exclamation-circle" style="margin-right: 0.5rem; color: #d97706;"></i><strong>' + data.numbers.length + '</strong> contacts loaded. Please upload and validate your import file first.';
+                    statusDiv.style.background = '#fef3c7';
+                    statusDiv.style.color = '#92400e';
+                    return;
+                }
+                
+                // Check if we have importedGroupId (large file) or need to parse client-side (small file)
+                if (importedGroupId) {
+                    // Large file - use backend API
+                    statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>Checking ' + data.numbers.length + ' suppression contacts against imported contacts...';
+                    checkSuppressionViaBackend(data.numbers, importedGroupId);
+                } else {
+                    // Small file - parse client-side
+                    statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>Checking ' + data.numbers.length + ' suppression contacts against import file...';
+                    var csvMapping = document.getElementById('csv_mapping').value;
+                    parseImportForSuppressionCheck(importFile, csvMapping)
+                        .then(function(recipientNumbers) {
+                            checkSuppressionMatches(data.numbers, recipientNumbers);
+                        })
+                        .catch(function(err) {
+                            console.error('Import parse error:', err);
+                            suppressedContactsToRemove = data.numbers.slice();
+                            window.suppressedContactsToRemove = suppressedContactsToRemove;
+                            statusDiv.innerHTML = '<i class="fas fa-check-circle" style="margin-right: 0.5rem; color: #059669;"></i><strong>' + data.numbers.length + '</strong> numbers loaded. These will be filtered during campaign processing.';
+                            statusDiv.style.background = '#dcfce7';
+                            statusDiv.style.color = '#15803d';
+                        });
+                }
+            } else if (recipientType === 'paste_number') {
+                // Parse pasted numbers and compare
+                statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>Checking against pasted numbers...';
+                var pasteText = document.getElementById('paste-numbers').value;
+                var recipientNumbers = [];
+                var lines = pasteText.split(/[\n\r,]+/);
+                for (var i = 0; i < lines.length; i++) {
+                    var normalized = normalizeUSPhoneNumber(lines[i].trim());
+                    if (normalized && normalized.length >= 10) {
+                        recipientNumbers.push(normalized);
+                    }
+                }
+                if (recipientNumbers.length > 0) {
+                    checkSuppressionMatches(data.numbers, recipientNumbers);
+                } else {
+                    statusDiv.innerHTML = '<i class="fas fa-exclamation-circle" style="margin-right: 0.5rem; color: #d97706;"></i>No valid recipient numbers found in paste area.';
+                    statusDiv.style.background = '#fef3c7';
+                    statusDiv.style.color = '#92400e';
+                }
+            } else if (recipientType === 'group') {
+                // For contact groups, store suppression numbers for backend filtering
+                suppressedContactsToRemove = data.numbers.slice();
+                window.suppressedContactsToRemove = suppressedContactsToRemove;
+                statusDiv.innerHTML = '<i class="fas fa-check-circle" style="margin-right: 0.5rem; color: #059669;"></i><strong>' + data.numbers.length + '</strong> numbers loaded. These will be filtered when campaign is created.';
+                statusDiv.style.background = '#dcfce7';
+                statusDiv.style.color = '#15803d';
+            } else {
+                statusDiv.innerHTML = '<i class="fas fa-exclamation-circle" style="margin-right: 0.5rem; color: #d97706;"></i><strong>' + data.numbers.length + '</strong> contacts loaded. Please select recipients first.';
+                statusDiv.style.background = '#fef3c7';
+                statusDiv.style.color = '#92400e';
+            }
+        } else {
+            statusDiv.innerHTML = '<i class="fas fa-exclamation-circle" style="margin-right: 0.5rem; color: #dc2626;"></i>Failed to load contacts: ' + (data.message || 'Unknown error');
+            statusDiv.style.background = '#fee2e2';
+            statusDiv.style.color = '#dc2626';
+        }
+    })
+    .catch(function(err) {
+        console.error('Error loading suppression group:', err);
+        statusDiv.innerHTML = '<i class="fas fa-exclamation-circle" style="margin-right: 0.5rem; color: #dc2626;"></i>Error: ' + err.message;
+        statusDiv.style.background = '#fee2e2';
+        statusDiv.style.color = '#dc2626';
+    });
+}
+
+// Validate suppression from group selection
+function validateSuppressionFromGroup() {
+    if (suppressionNumbers.length === 0) {
+        return;
+    }
+    
+    var statusDiv = document.getElementById('suppression-status');
+    
+    // Check if we have recipients to compare against
+    if (recipientNumbers.length > 0) {
+        // Compare in-memory
+        compareSuppressionWithRecipients();
+    } else if (importedGroupId) {
+        // Use backend API for large imported files
+        statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right: 0.5rem;"></i>Comparing with imported contacts...';
+        checkSuppressionViaBackend(suppressionNumbers, importedGroupId);
+    }
+}
 
 // ============================================
 // END SUPPRESSION LIST FUNCTIONALITY
@@ -2596,16 +2834,6 @@ function sendCampaign() {
 
                 form.appendChild(fileInput);
 
-                // Add opt-out exclusion setting
-                const excludeOptOut = document.getElementById('excludeOptOut');
-                if (excludeOptOut && excludeOptOut.checked) {
-                    const optOutInput = document.createElement('input');
-                    optOutInput.type = 'hidden';
-                    optOutInput.name = 'exclude_opt_out';
-                    optOutInput.value = '1';
-                    form.appendChild(optOutInput);
-                }
-
                 // Add CSV mapping data if available
                 const csvMappingInput = document.getElementById('csv_mapping');
                 if (csvMappingInput && csvMappingInput.value) {
@@ -2846,12 +3074,6 @@ function checkDuplicateImport() {
     if (csvMappingInput && csvMappingInput.value) {
         formData.append('csv_mapping', csvMappingInput.value);
         console.log('📋 Including CSV mapping:', csvMappingInput.value);
-    }
-
-    // Include opt-out checking preference
-    const excludeOptOut = document.getElementById('excludeOptOut');
-    if (excludeOptOut && excludeOptOut.checked) {
-        formData.append('exclude_opt_out', '1');
     }
 
     const loader = document.getElementById('check_loader');

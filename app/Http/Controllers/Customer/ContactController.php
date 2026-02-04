@@ -661,5 +661,47 @@ class ContactController extends Controller
         ]);
     }
 
+    /**
+     * Get all phone numbers from a contact group (for suppression list feature)
+     */
+    public function getGroupNumbers($groupId)
+    {
+        $customer = auth('customer')->user();
+        
+        // Verify group belongs to customer
+        $group = Group::where('id', $groupId)
+            ->where('customer_id', $customer->id)
+            ->first();
+        
+        if (!$group) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Group not found'
+            ], 404);
+        }
+        
+        // Get all contact numbers from this group
+        $numbers = Contact::join('contact_groups', 'contacts.id', '=', 'contact_groups.contact_id')
+            ->where('contact_groups.group_id', $groupId)
+            ->where('contacts.customer_id', $customer->id)
+            ->pluck('contacts.number')
+            ->map(function($number) {
+                // Normalize phone number
+                return preg_replace('/[^0-9+]/', '', $number);
+            })
+            ->filter(function($number) {
+                return strlen($number) >= 10;
+            })
+            ->values()
+            ->toArray();
+        
+        return response()->json([
+            'success' => true,
+            'numbers' => $numbers,
+            'count' => count($numbers),
+            'group_name' => $group->name
+        ]);
+    }
+
 
 }

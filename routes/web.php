@@ -472,6 +472,8 @@ Route::group(['as' => 'customer.', 'middleware' => ['auth:customer', 'email.veri
             Route::get('/opt-out/numbers', [\App\Http\Controllers\Customer\ContactController::class,'otpNumbers'])->name('opt.out.number');
             Route::get('/get/all/opt-out/numbers', [\App\Http\Controllers\Customer\ContactController::class,'getAllOtpNumbers'])->name('get.all.opt.out.number');
             Route::get('/get/all/opt-out/export', [\App\Http\Controllers\Customer\ContactController::class,'exportOtpNumbers'])->name('get.all.opt.out.export');
+            // Get group numbers for suppression list
+            Route::get('/contacts/group/{groupId}/numbers', [\App\Http\Controllers\Customer\ContactController::class,'getGroupNumbers'])->name('contacts.group.numbers');
 //From Group
             Route::resource('/from-group', 'FromGroupController');
             Route::get('/get/all/from-group', 'FromGroupController@show')->name('get.all.from.group');

@@ -1299,15 +1299,15 @@
                             </div>
                             <div class="campaign-meta-item">
                                 <span class="campaign-meta-label">End Date</span>
-                                <span class="campaign-meta-value">${this.formatDate(campaign.end_date)}</span>
+                                <span class="campaign-meta-value">${campaign.status === 'running' || campaign.status === 'active' ? '--' : this.formatDate(campaign.end_date)}</span>
                             </div>
                             <div class="campaign-meta-item">
                                 <span class="campaign-meta-label">Start Time</span>
-                                <span class="campaign-meta-value">${campaign.start_time || 'Not set'}</span>
+                                <span class="campaign-meta-value">${this.formatStartTime(campaign.start_date, campaign.start_time)}</span>
                             </div>
                             <div class="campaign-meta-item">
                                 <span class="campaign-meta-label">${campaign.status === 'completed' ? 'Completed At' : 'End Time'}</span>
-                                <span class="campaign-meta-value">${campaign.status === 'completed' && campaign.updated_at ? this.formatDateTime(campaign.updated_at) : (campaign.end_time || 'Not set')}</span>
+                                <span class="campaign-meta-value">${campaign.status === 'running' || campaign.status === 'active' ? '--' : (campaign.status === 'completed' && campaign.updated_at ? this.formatTimeFromDateTime(campaign.updated_at) : (campaign.end_time || 'Not set'))}</span>
                             </div>
                             <div class="campaign-meta-item">
                                 <span class="campaign-meta-label">SMS Sent</span>
@@ -1356,6 +1356,41 @@
                     });
                 } catch (e) {
                     return dateTimeStr;
+                }
+            }
+
+            // Format datetime to time only in user's local timezone (for completed_at)
+            formatTimeFromDateTime(dateTimeStr) {
+                if (!dateTimeStr) return 'Not set';
+                try {
+                    // updated_at comes as ISO format: "2026-02-04T17:19:39.000000Z"
+                    var date = new Date(dateTimeStr);
+                    if (isNaN(date.getTime())) return 'Not set';
+                    return date.toLocaleTimeString('en-US', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: false
+                    });
+                } catch (e) {
+                    return 'Not set';
+                }
+            }
+
+            // Format start time to user's local timezone using date + time
+            formatStartTime(startDate, startTime) {
+                if (!startDate || !startTime) return startTime || 'Not set';
+                try {
+                    // Combine date (2026-02-04) and time (17:03) into ISO format
+                    var isoStr = startDate + 'T' + startTime + ':00Z';
+                    var date = new Date(isoStr);
+                    if (isNaN(date.getTime())) return startTime;
+                    return date.toLocaleTimeString('en-US', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: false
+                    });
+                } catch (e) {
+                    return startTime;
                 }
             }
 

@@ -14,8 +14,7 @@ class FairQueueWorker extends Command
                             {--sleep=1 : Seconds to sleep when no work}
                             {--max-memory=1024 : Max memory in MB before restart}
                             {--timeout=60 : Job timeout in seconds}
-                            {--tries=3 : Number of attempts before failing}
-                            {--lock-ttl=180 : Seconds to lock a customer queue}';
+                            {--tries=3 : Number of attempts before failing}';
 
     protected $description = 'Process queues with fair round-robin scheduling across customers';
 
@@ -28,11 +27,11 @@ class FairQueueWorker extends Command
         $maxMemory = (int) $this->option('max-memory');
         $timeout = (int) $this->option('timeout');
         $tries = (int) $this->option('tries');
-        $lockTtl = (int) $this->option('lock-ttl');
 
         $this->info('Starting Fair Queue Worker');
         $this->info("  Jobs per customer per cycle: {$jobsPerCustomer}");
         $this->info("  Max memory: {$maxMemory}MB");
+        $this->info("  Dynamic worker allocation: 30 workers divided by active queues");
 
         if (function_exists('pcntl_async_signals')) {
             pcntl_async_signals(true);
@@ -54,9 +53,7 @@ class FairQueueWorker extends Command
                 continue;
             }
 
-            // Only consider queues that currently have runnable jobs. This also lets us detect
-            // when there's effectively "only one active customer" so we can allow full parallelism
-            // across all fair workers for that single queue.
+            // Only consider queues that currently have runnable jobs
             $runnableQueues = [];
             foreach ($queues as $queue) {
                 if (CustomerQueueRouter::hasRunnableJobs($queue)) {
@@ -69,40 +66,47 @@ class FairQueueWorker extends Command
                 continue;
             }
 
-            $allowParallelSingleQueue = count($runnableQueues) <= 1;
-
             shuffle($runnableQueues);
-            $this->line("[Cycle {$cycleCount}] Processing " . count($runnableQueues) . " runnable customer queues");
+            $numQueues = count($runnableQueues);
+            $this->line("[Cycle {$cycleCount}] Processing {$numQueues} runnable customer queues");
+
+            // Calculate fair worker limit per queue based on active queues
+            // If 1 queue: all 30 workers can work on it
+            // If 2 queues: 15 each, if 3 queues: 10 each, etc.
+            $totalWorkers = 30;
+            $fairLimitPerQueue = $numQueues > 0 ? (int) ceil($totalWorkers / $numQueues) : $totalWorkers;
 
             foreach ($runnableQueues as $queue) {
                 if ($this->shouldQuit) {
                     break;
                 }
 
-                // When only one queue is runnable, allow all fair-worker containers to help drain it.
-                // This preserves fairness when multiple customers are active, but prevents a single
-                // big campaign from being artificially throttled by the per-queue lock.
-                $lockKey = null;
-                $lockValue = null;
-                if (!$allowParallelSingleQueue) {
-                    $lockKey = "fair_queue_lock:{$queue}";
-                    $lockValue = gethostname() . ':' . getmypid();
-                    $locked = Redis::set($lockKey, $lockValue, 'NX', 'EX', $lockTtl);
-                    if (!$locked) {
-                        continue;
+                // Use a counter-based slot system instead of exclusive lock
+                // This allows multiple workers per queue (up to effectiveLimit)
+                $slotKey = "fair_queue_slots:{$queue}";
+                $currentWorkers = (int) Redis::get($slotKey);
+                
+                if ($currentWorkers >= $fairLimitPerQueue) {
+                    // This queue has enough workers, skip to next queue
+                    continue;
+                }
+                
+                // Increment worker count for this queue
+                Redis::incr($slotKey);
+                Redis::expire($slotKey, 120); // Auto-expire in 2 minutes as safety
+
+                try {
+                    $processed = $this->processQueueJobs($queue, $jobsPerCustomer, $timeout, $tries);
+                    $processedThisCycle += $processed;
+
+                    if ($processed > 0) {
+                        $this->info("  [{$queue}] Processed {$processed} jobs");
                     }
-                }
 
-                $processed = $this->processQueueJobs($queue, $jobsPerCustomer, $timeout, $tries);
-                $processedThisCycle += $processed;
-
-                if ($processed > 0) {
-                    $this->info("  [{$queue}] Processed {$processed} jobs");
-                }
-
-                Redis::hset(CustomerQueueRouter::LAST_ACTIVITY_KEY, $queue, now()->timestamp);
-                if ($lockKey && $lockValue) {
-                    $this->releaseLock($lockKey, $lockValue);
+                    Redis::hset(CustomerQueueRouter::LAST_ACTIVITY_KEY, $queue, now()->timestamp);
+                } finally {
+                    // Decrement worker count when done
+                    Redis::decr($slotKey);
                 }
 
                 if ($this->memoryExceeded($maxMemory)) {
@@ -144,14 +148,6 @@ class FairQueueWorker extends Command
 
         $processed = $beforeRunnable - $afterRunnable;
         return $processed > 0 ? $processed : 0;
-    }
-
-    private function releaseLock(string $lockKey, string $lockValue): void
-    {
-        $current = Redis::get($lockKey);
-        if ($current === $lockValue) {
-            Redis::del($lockKey);
-        }
     }
 
     private function memoryExceeded(int $maxMemoryMb): bool

@@ -87,7 +87,7 @@ class CampaignController extends Controller
                 'sms_queue',
                 'total_processed',
                 'sms_queue as sent_count' => function ($query) {
-                    $query->whereIn('status', ['sent', 'delivered']);
+                    $query->whereIn('status', ['sent', 'delivered', 'failed']);
                 }
             ])
             ->orderByDesc('id');
@@ -95,7 +95,7 @@ class CampaignController extends Controller
             ->addColumn('title', function ($q) {
                 $title = $q->title;
                 if ($q->sms_queue_count) {
-                    $title .= '(' . $q->total_processed_count . '/' . $q->sms_queue_count . ')';
+                    $title .= '(' . $q->sent_count . '/' . $q->sms_queue_count . ')';
                 }
                 return $title;
             })
@@ -1918,8 +1918,15 @@ class CampaignController extends Controller
         }
 
         // Get all contact phone numbers from the imported group
-        $contactIds = ContactGroup::where('group_id', $groupId)->pluck('contact_id');
-        $contactNumbers = Contact::whereIn('id', $contactIds)->pluck('number')->toArray();
+        // Use chunking to avoid "too many placeholders" error with large datasets
+        $contactNumbers = [];
+        ContactGroup::where('group_id', $groupId)
+            ->select('contact_id')
+            ->chunk(5000, function ($chunk) use (&$contactNumbers) {
+                $ids = $chunk->pluck('contact_id')->toArray();
+                $numbers = Contact::whereIn('id', $ids)->pluck('number')->toArray();
+                $contactNumbers = array_merge($contactNumbers, $numbers);
+            });
 
         Log::info('Comparing suppression list with contacts', [
             'group_id' => $groupId,
