@@ -1694,60 +1694,11 @@ if (!$auth_user) {
                             </a>
                         </button>
 
-                        <!-- Quick Compose -->
-                        <button class="nexus-action-btn" title="Quick Send">
-                            <a href="{{route('customer.smsbox.compose')}}" class="nexus-action-link">
-                                <i class="fa fa-plus"></i>
-                            </a>
-                        </button>
-
                         <!-- Notifications -->
                         <div class="nexus-notifications-dropdown">
                             <button class="nexus-action-btn nexus-notifications-trigger" type="button">
                                 <i class="fa fa-bell"></i>
-                                <span class="nexus-notification-badge">3</span>
                             </button>
-                            <div class="nexus-notifications-menu">
-                                <div class="nexus-notifications-header">
-                                    <h3>Notifications</h3>
-                                    <button class="nexus-mark-all-read">Mark all read</button>
-                                </div>
-                                <div class="nexus-notifications-list">
-                                    <div class="nexus-notification-item">
-                                        <div class="nexus-notification-icon success">
-                                            <i class="fa fa-check"></i>
-                                        </div>
-                                        <div class="nexus-notification-content">
-                                            <p class="nexus-notification-title">Campaign Completed</p>
-                                            <p class="nexus-notification-desc">Your "Holiday Promotion" campaign was successfully delivered to 1,234 contacts</p>
-                                            <span class="nexus-notification-time">2 minutes ago</span>
-                                        </div>
-                                    </div>
-                                    <div class="nexus-notification-item">
-                                        <div class="nexus-notification-icon info">
-                                            <i class="fa fa-info"></i>
-                                        </div>
-                                        <div class="nexus-notification-content">
-                                            <p class="nexus-notification-title">New Response Received</p>
-                                            <p class="nexus-notification-desc">Someone replied to your message: "Thanks for the update!"</p>
-                                            <span class="nexus-notification-time">5 minutes ago</span>
-                                        </div>
-                                    </div>
-                                    <div class="nexus-notification-item">
-                                        <div class="nexus-notification-icon warning">
-                                            <i class="fa fa-exclamation"></i>
-                                        </div>
-                                        <div class="nexus-notification-content">
-                                            <p class="nexus-notification-title">Low Balance Warning</p>
-                                            <p class="nexus-notification-desc">Your account balance is running low. Consider topping up</p>
-                                            <span class="nexus-notification-time">1 hour ago</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="nexus-notifications-footer">
-                                    <a href="#" class="nexus-view-all">View all notifications</a>
-                                </div>
-                            </div>
                         </div>
                     </div>
 
@@ -1989,9 +1940,9 @@ if (!$auth_user) {
         <footer class="main-footer">
             <!-- To the right -->
             <div class="float-right">
-                <strong>{{trans('customer.copyright')}} &copy; {{date('Y')}} <a target="_blank" href="#">
+                <strong>{{trans('customer.copyright')}} &copy; {{date('Y')}} <a target="_blank" href="https://blueroots.io">
                         @if(auth('customer')->user()->type=='normal')
-                        {{get_settings('app_name')}}
+                        blueroots.io
                         @else
                         {{getCustomerSettings('app_name')}}
                         @endif

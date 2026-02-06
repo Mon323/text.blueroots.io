@@ -27,14 +27,6 @@
         </div>
     </div>
 
-    <!-- Quick Send -->
-    <div class="sidebar-item">
-        <a href="{{route('customer.smsbox.compose')}}" class="sidebar-link {{isSidebarActive('customer.compose') ? 'active' : ''}}">
-            <i class="sidebar-icon fas fa-plus-circle icon-compose"></i>
-            <span class="sidebar-text">{{trans('customer.quick_send')}}</span>
-        </a>
-    </div>
-
     <!-- Dashboard -->
     <div class="sidebar-item">
         <a href="{{route('customer.dashboard')}}" class="sidebar-link {{isSidebarActive('customer.dashboard') ? 'active' : ''}}">
@@ -170,14 +162,6 @@
         <span class="section-title">{{ trans('customer.message_hub') }}</span>
     </div>
 
-    <!-- Message Overview -->
-    <div class="sidebar-item">
-        <a href="{{route('customer.smsbox.overview')}}" class="sidebar-link {{isSidebarActive('customer.smsbox.overview') ? 'active' : ''}}">
-            <i class="sidebar-icon fas fa-envelope icon-messages"></i>
-            <span class="sidebar-text">{{trans('customer.message_overview')}}</span>
-        </a>
-    </div>
-
     <!-- Chat Box Dropdown -->
     <div class="sidebar-dropdown" x-data="{ open: {{isSidebarTrue(['customer.chat.index','customer.chat.beta','customer.chat.response']) ? 'true' : 'false'}} }">
         <div class="sidebar-dropdown-trigger" @click="open = !open">
@@ -192,8 +176,7 @@
                 <a target="_blank" href="{{route('customer.chat.beta')}}" class="sidebar-sublink {{isSidebarActive('customer.chat.beta') ? 'active' : ''}}">
                     <i class="sidebar-subicon fa fa-comments" style="color: #3b82f6;"></i>
                     <span class="sidebar-subtext">
-                        {{trans('customer.chat')}} (Beta)
-                        <span class="beta-badge">NEW</span>
+                        {{trans('customer.chat')}}
                     </span>
                 </a>
             </div>

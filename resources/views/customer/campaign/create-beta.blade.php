@@ -1017,7 +1017,10 @@ html, body {
                             <i class="fas fa-ban" style="font-size: 1.25rem; color: #d97706; margin-right: 0.75rem;"></i>
                             <div>
                                 <label style="font-weight: 600; color: #92400e; font-size: 16px; margin: 0;">Suppression List (Optional)</label>
-                                <div style="font-size: 13px; color: #b45309;">Exclude contacts by uploading a file or selecting a group</div>
+                                <div style="font-size: 13px; color: #b45309;">Exclude contacts by uploading a file or selecting a group.</div>
+                                <div style="font-size: 12px; color: #92400e; margin-top: 0.25rem;">
+                                    Works only when the send type is <strong>Import File</strong>.
+                                </div>
                             </div>
                         </div>
 
@@ -2638,6 +2641,7 @@ function selectRecipientType(element) {
     const pasteSection = document.getElementById('paste-numbers-section');
     const groupsSection = document.getElementById('groups-section');
     const importSection = document.getElementById('import-section');
+    const suppressionSection = document.getElementById('suppression-section');
 
     pasteSection.style.display = 'none';
     groupsSection.style.display = 'none';
@@ -2645,10 +2649,19 @@ function selectRecipientType(element) {
 
     if (element.dataset.type === 'paste_number') {
         pasteSection.style.display = 'block';
+        if (suppressionSection) {
+            suppressionSection.style.display = 'none';
+        }
     } else if (element.dataset.type === 'group') {
         groupsSection.style.display = 'block';
+        if (suppressionSection) {
+            suppressionSection.style.display = 'none';
+        }
     } else if (element.dataset.type === 'import_xls') {
         importSection.style.display = 'block';
+        if (suppressionSection) {
+            suppressionSection.style.display = 'block';
+        }
         console.log('✅ Import section should now be visible with checkDuplicate button');
     }
 }
