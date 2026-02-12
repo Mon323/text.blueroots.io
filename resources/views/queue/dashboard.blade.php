@@ -296,7 +296,7 @@
         <h1>📊 Nexus SMS Queue Monitor</h1>
         <div style="display: flex; align-items: center; gap: 15px;">
             <div class="refresh-info">
-                Auto-refresh: <span id="countdown">30</span>s
+                Auto-refresh: disabled (refresh page manually)
             </div>
             <form method="POST" action="{{ route('queue.logout') }}" style="margin: 0;">
                 @csrf
@@ -712,13 +712,9 @@
                 });
         }
 
-        // Initial load
+        // Initial load only - no auto-refresh (refresh page manually)
         updateDashboard();
         loadCustomers();
-        startCountdown();
-
-        // Update every 30 seconds
-        setInterval(updateDashboard, 30000);
     </script>
 </body>
 </html>

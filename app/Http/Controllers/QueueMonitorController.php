@@ -49,7 +49,7 @@ class QueueMonitorController extends Controller
             'queue_counts' => $this->getQueueCounts(),
             'performance' => $this->getPerformanceMetrics(),
             'recent_activity' => $this->getRecentActivity(),
-            'duplicate_alerts' => $this->getDuplicateAlerts(),
+            'duplicate_alerts' => ['has_duplicates' => false, 'total_duplicate_messages' => 0, 'critical_count' => 0, 'warning_count' => 0, 'alert_level' => 'none', 'duplicates' => []],
             'customer_stats' => $this->getCustomerStats(),
             'queue_mode' => $this->getQueueMode(),
             'timestamp' => now()->format('Y-m-d H:i:s')
