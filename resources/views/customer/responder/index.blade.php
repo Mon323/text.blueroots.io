@@ -1249,15 +1249,14 @@
                             <div class="nexus-form-group nexus-form-full">
                                 <label class="nexus-label" for="auto_reply_message">
                                     Auto Reply Message
-                                    <span class="nexus-required">*</span>
+                                    <span class="nexus-optional" style="color: #888; font-size: 12px;">(optional)</span>
                                 </label>
                                 <textarea
                                     id="auto_reply_message"
                                     name="auto_reply"
                                     class="nexus-textarea"
                                     rows="4"
-                                    placeholder="Thank you for contacting us! We'll get back to you soon. For immediate assistance, call us at (555) 123-4567."
-                                    required
+                                    placeholder="Leave empty to only add contacts to a group without sending a reply."
                                 ></textarea>
                                 <div class="nexus-char-counter">
                                     <span id="char_count" class="nexus-char-count">0</span>
@@ -1879,14 +1878,7 @@
                 return false;
             }
             
-            if (!autoReply) {
-                e.preventDefault();
-                alert('Please enter an auto reply message.');
-                $('#auto_reply_message').focus();
-                return false;
-            }
-            
-            if (autoReply.length > 1600) {
+            if (autoReply && autoReply.length > 1600) {
                 e.preventDefault();
                 alert('Auto reply message cannot exceed 1600 characters.');
                 $('#auto_reply_message').focus();

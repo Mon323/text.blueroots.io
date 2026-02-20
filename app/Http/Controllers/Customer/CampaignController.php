@@ -482,6 +482,173 @@ class CampaignController extends Controller
         return response()->json(['numbers' => $usersFormNumbers, 'groups' => $usersFormGroups, 'status' => 'success']);
     }
 
+    /**
+     * Send a test message to verify campaign content before sending.
+     * This does NOT create a campaign - it sends 1-2 messages directly.
+     */
+    public function sendTest(Request $request)
+    {
+        $request->validate([
+            'test_numbers' => 'required|string|max:500',
+            'message' => 'required|string|max:1600',
+            'from_number' => 'required|string',
+            'message_type' => 'required|in:sms,mms',
+        ]);
+
+        $customer = auth('customer')->user();
+        $customerId = $customer->id;
+
+        // Parse test numbers (comma or newline separated, max 3)
+        $rawNumbers = preg_split('/[\s,]+/', trim($request->test_numbers));
+        $numbers = [];
+        foreach ($rawNumbers as $num) {
+            $num = preg_replace('/[^0-9]/', '', trim($num));
+            if (empty($num)) continue;
+            // Ensure US numbers have country code
+            if (strlen($num) === 10) {
+                $num = '1' . $num;
+            }
+            if (strlen($num) >= 10) {
+                $numbers[] = $num;
+            }
+        }
+
+        $numbers = array_unique(array_slice($numbers, 0, 3)); // Max 3 test numbers
+
+        if (empty($numbers)) {
+            return response()->json(['status' => 'error', 'message' => 'No valid phone numbers provided.'], 422);
+        }
+
+        // Verify the from number belongs to this customer
+        $fromNumber = $request->from_number;
+        $customerNumber = \App\Models\CustomerNumber::where('customer_id', $customerId)
+            ->where('number', $fromNumber)
+            ->first();
+
+        if (!$customerNumber) {
+            // Check sender IDs
+            $senderId = SenderId::where('customer_id', $customerId)
+                ->where('sender_id', $fromNumber)
+                ->where('status', 'active')
+                ->first();
+            if (!$senderId) {
+                return response()->json(['status' => 'error', 'message' => 'Sender number not authorized.'], 422);
+            }
+            $gatewayId = $senderId->dynamic_gateway_id ?? 1;
+        } else {
+            $gatewayId = $customerNumber->dynamic_gateway_id ?? 1;
+        }
+
+        // Process MMS files if present
+        $messageFilesJson = null;
+        if ($request->message_type === 'mms' && $request->hasFile('message_files')) {
+            try {
+                $processor = new MmsFileProcessor();
+                $processedFiles = $processor->processFiles($request->file('message_files'));
+                $cdnUrls = [];
+                if (is_array($processedFiles)) {
+                    foreach ($processedFiles as $processedFile) {
+                        if (isset($processedFile['cdn_url'])) {
+                            $cdnUrls[] = $processedFile['cdn_url'];
+                        }
+                    }
+                }
+                if (!empty($cdnUrls)) {
+                    $messageFilesJson = json_encode($cdnUrls);
+                }
+            } catch (\Exception $e) {
+                Log::error('Test send MMS processing failed', ['error' => $e->getMessage()]);
+                return response()->json(['status' => 'error', 'message' => 'Failed to process MMS files: ' . $e->getMessage()], 500);
+            }
+        }
+
+        $smsType = $request->message_type;
+        $sentCount = 0;
+        $errors = [];
+
+        foreach ($numbers as $toNumber) {
+            try {
+                // Look up contact by phone number to resolve template tags
+                $messageBody = $request->message;
+                $contact = Contact::where('customer_id', $customerId)
+                    ->where(function ($q) use ($toNumber) {
+                        $q->where('number', $toNumber)
+                          ->orWhere('number', ltrim($toNumber, '1'))
+                          ->orWhere('number', '1' . $toNumber);
+                    })
+                    ->first();
+
+                if ($contact) {
+                    $messageBody = str_replace('{first_name}', $contact->first_name ?: '', $messageBody);
+                    $messageBody = str_replace('{last_name}', $contact->last_name ?: '', $messageBody);
+                    $messageBody = str_replace('{phone}', $toNumber, $messageBody);
+                    $messageBody = str_replace('{email}', $contact->email ?: '', $messageBody);
+                    $messageBody = str_replace('{city}', $contact->city ?: '', $messageBody);
+                    $messageBody = str_replace('{state}', $contact->state ?: '', $messageBody);
+                    $messageBody = str_replace('{zip_code}', $contact->zip_code ?: '', $messageBody);
+                } else {
+                    // No contact found - replace with friendly defaults
+                    $messageBody = str_replace('{first_name}', 'there', $messageBody);
+                    $messageBody = str_replace('{last_name}', '', $messageBody);
+                    $messageBody = str_replace('{phone}', $toNumber, $messageBody);
+                    $messageBody = str_replace('{email}', '', $messageBody);
+                    $messageBody = str_replace('{city}', '', $messageBody);
+                    $messageBody = str_replace('{state}', '', $messageBody);
+                    $messageBody = str_replace('{zip_code}', '', $messageBody);
+                }
+
+                // Clean up double spaces from empty replacements
+                $messageBody = preg_replace('/  +/', ' ', trim($messageBody));
+
+                // Create sms_queue entry
+                $queueId = DB::table('sms_queues')->insertGetId([
+                    'customer_id' => $customerId,
+                    'from' => $fromNumber,
+                    'to' => $toNumber,
+                    'body' => $messageBody,
+                    'message_files' => $messageFilesJson,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                    'status' => 'pending',
+                    'is_auto_reply' => false,
+                    'dynamic_gateway_id' => $gatewayId,
+                    'message_id' => 0,
+                    'from_type' => 'test_send',
+                ]);
+
+                DB::table('sms_queues')->where('id', $queueId)->update(['message_id' => $queueId]);
+
+                // Note: No message_logs entry created here - SendSms job handles that
+                // This prevents test messages from appearing in chat history
+
+                // Dispatch via queue
+                $queueMessage = SmsQueue::find($queueId);
+                if ($queueMessage) {
+                    $queueType = \App\Services\CustomerQueueRouter::inferQueueType($messageFilesJson);
+                    \App\Services\CustomerQueueRouter::registerQueue($customerId, $queueType);
+                    \App\Jobs\SendSms::dispatch($queueMessage, $smsType)
+                        ->onQueue(\App\Services\CustomerQueueRouter::getQueue($customerId, $queueType));
+                }
+
+                $sentCount++;
+            } catch (\Exception $e) {
+                Log::error('Test send failed', ['to' => $toNumber, 'error' => $e->getMessage()]);
+                $errors[] = $toNumber;
+            }
+        }
+
+        if ($sentCount > 0) {
+            return response()->json([
+                'status' => 'success',
+                'message' => "Test message queued to {$sentCount} number(s).",
+                'sent_to' => $numbers,
+                'errors' => $errors,
+            ]);
+        }
+
+        return response()->json(['status' => 'error', 'message' => 'Failed to send test messages.'], 500);
+    }
+
     public function store(Request $request)
     {
         DB::beginTransaction();

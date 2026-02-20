@@ -11,6 +11,8 @@ services:
       - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini
       - ./docker/php/www.conf:/usr/local/etc/php-fpm.d/www.conf
       - ./storage/logs:/var/www/storage/logs
+    ports:
+      - "172.20.0.1:9000:9000"
     networks:
       - nexus-sms-prod-network
     environment:
@@ -71,7 +73,7 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     ports:
-      - "3306:3306"
+      - "172.20.0.1:3306:3306"
     networks:
       - nexus-sms-prod-network
     deploy:
@@ -86,6 +88,8 @@ services:
     image: redis:alpine
     container_name: nexus-sms-redis-prod
     restart: unless-stopped
+    ports:
+      - "172.20.0.1:6379:6379"
     networks:
       - nexus-sms-prod-network
 

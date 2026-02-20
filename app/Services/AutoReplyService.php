@@ -78,7 +78,6 @@ class AutoReplyService
                 ->where('customer_id', $customerId)
                 ->where('status', 'active')
                 ->whereNotNull('keywords')
-                ->whereNotNull('auto_reply')
                 ->where(function ($query) use ($messageType) {
                     $query->where('message_type', strtolower($messageType))
                           ->orWhere('message_type', 'sms'); // Default to SMS for backwards compatibility
@@ -155,12 +154,33 @@ class AutoReplyService
     protected function sendAutoReply($rule, $customerId, $fromNumber, $toNumber, $originalMessage)
     {
         try {
-            Log::info('Sending auto-reply', [
+            Log::info('Processing auto-reply rule', [
                 'rule_id' => $rule->id,
                 'customer_id' => $customerId,
                 'from' => $fromNumber,
-                'to' => $toNumber
+                'to' => $toNumber,
+                'has_message' => !empty($rule->auto_reply)
             ]);
+
+            // Add contact to group if specified (always, even without a reply message)
+            if (!empty($rule->contact_list_id)) {
+                $this->addContactToGroup($rule->contact_list_id, $fromNumber, $customerId);
+                Log::info('Contact added to group via auto-responder', [
+                    'rule_id' => $rule->id,
+                    'contact_list_id' => $rule->contact_list_id,
+                    'from' => $fromNumber
+                ]);
+            }
+
+            // If no auto_reply message, skip sending (group-only mode)
+            if (empty($rule->auto_reply)) {
+                Log::info('Auto-responder has no reply message, skipping send (group-only mode)', [
+                    'rule_id' => $rule->id,
+                    'contact_list_id' => $rule->contact_list_id
+                ]);
+                $this->trackAutoReplyUsage($rule->id, $fromNumber);
+                return;
+            }
 
             // Process template variables in reply message
             $replyText = $this->processReplyTemplate($rule->auto_reply, $fromNumber, $originalMessage);
@@ -221,11 +241,6 @@ class AutoReplyService
                     'queue_id' => $queueId,
                     'rule_id' => $rule->id
                 ]);
-            }
-
-            // Add contact to group if specified (e.g., opt-out list)
-            if (!empty($rule->contact_list_id)) {
-                $this->addContactToGroup($rule->contact_list_id, $fromNumber, $customerId);
             }
 
             // Track auto-reply usage

@@ -25,4 +25,4 @@ cat "$CONTAINER_INFO_FILE"
 
 echo "Starting fair queue worker..."
 
-exec php artisan queue:fair-work --jobs-per-customer=10 --sleep=1 --max-memory=1536 --timeout=120 --tries=3
+exec php artisan queue:fair-work --jobs-per-customer=50 --sleep=1 --max-memory=1536 --timeout=120 --tries=3

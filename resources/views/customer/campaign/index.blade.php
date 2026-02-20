@@ -1250,6 +1250,7 @@
 
                 if (statusText.includes('active') || statusText.includes('running')) return 'active';
                 if (statusText.includes('completed') || statusText.includes('finished')) return 'completed';
+                if (statusText.includes('failed') || statusText.includes('import failed')) return 'failed';
                 if (statusText.includes('cancelled') || statusText.includes('stopped')) return 'cancelled';
                 if (statusText.includes('importing')) return 'importing';
 

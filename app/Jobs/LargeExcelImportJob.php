@@ -55,9 +55,21 @@ class LargeExcelImportJob implements ShouldQueue
     public $timeout = 1800;
 
     /**
-     * Number of retry attempts
+     * Number of retry attempts - MUST be 1 to prevent duplicate imports.
+     * Multiple retries cause duplicate XLSXCampaignCreateJob dispatches,
+     * which get blocked by duplicate prevention, leaving contacts unprocessed.
      */
     public $tries = 1;
+
+    /**
+     * Allow the job to run for up to 30 minutes before being marked as failed.
+     * This prevents the worker's --tries flag from killing long-running imports.
+     * Combined with $tries=1: the job runs ONCE but gets 30 minutes to finish.
+     */
+    public function retryUntil()
+    {
+        return now()->addMinutes(30);
+    }
 
     public function __construct(
         $customer_id,

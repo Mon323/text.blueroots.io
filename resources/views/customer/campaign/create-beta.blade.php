@@ -1160,6 +1160,53 @@ html, body {
                         </div>
                     </div>
 
+                    <!-- Test Send Section -->
+                    <div style="background: #eff6ff; border-radius: 15px; padding: 2rem; margin-bottom: 2rem; border: 1px solid #bfdbfe;">
+                        <div style="display: flex; align-items: center; margin-bottom: 1.25rem;">
+                            <div style="width: 40px; height: 40px; background: #3b82f6; border-radius: 10px; display: flex; align-items: center; justify-content: center; margin-right: 12px;">
+                                <i class="fas fa-vial" style="color: white; font-size: 16px;"></i>
+                            </div>
+                            <div>
+                                <h3 style="font-weight: 600; color: #1e40af; font-size: 16px; margin: 0;">Send a Test Message</h3>
+                                <p style="color: #3b82f6; font-size: 12px; margin: 0;">Preview how your campaign will look before sending to everyone</p>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap;">
+                            <div style="flex: 1; min-width: 220px;">
+                                <label style="display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 6px;">
+                                    Phone Number(s)
+                                </label>
+                                <input
+                                    type="text"
+                                    id="test-send-numbers"
+                                    placeholder="e.g. 8176662444, 2145551234"
+                                    style="width: 100%; padding: 10px 14px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; color: #1f2937; background: white; outline: none; transition: border-color 0.2s; box-sizing: border-box;"
+                                    onfocus="this.style.borderColor='#3b82f6'; this.style.boxShadow='0 0 0 3px rgba(59,130,246,0.1)';"
+                                    onblur="this.style.borderColor='#d1d5db'; this.style.boxShadow='none';"
+                                >
+                                <p style="font-size: 11px; color: #6b7280; margin: 4px 0 0 0;">Separate multiple numbers with commas (max 3)</p>
+                            </div>
+                            <div style="flex-shrink: 0;">
+                                <button
+                                    type="button"
+                                    id="test-send-btn"
+                                    onclick="sendTestMessage()"
+                                    style="background: #3b82f6; color: white; padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s ease; box-shadow: 0 1px 3px rgba(59,130,246,0.3);"
+                                    onmouseover="this.style.background='#2563eb';"
+                                    onmouseout="this.style.background='#3b82f6';"
+                                >
+                                    <i class="fas fa-paper-plane" style="font-size: 12px;"></i>
+                                    Send Test
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Test Send Status -->
+                        <div id="test-send-status" style="display: none; margin-top: 14px; padding: 12px 16px; border-radius: 8px; font-size: 13px; display: none;">
+                        </div>
+                    </div>
+
                     <div style="background: #fef3c7; border-radius: 15px; padding: 1.5rem; margin-bottom: 2rem; border: 1px solid #fbbf24;">
                         <div style="display: flex; align-items: center;">
                             <div style="font-size: 1.5rem; margin-right: 1rem; color: #f59e0b;"><i class="fas fa-exclamation-triangle"></i></div>
@@ -2748,6 +2795,118 @@ function updateCharCount() {
     }
 
     updateLinkTrackingSection();
+}
+
+function sendTestMessage() {
+    const testNumbers = document.getElementById('test-send-numbers').value.trim();
+    const statusDiv = document.getElementById('test-send-status');
+    const testBtn = document.getElementById('test-send-btn');
+
+    if (!testNumbers) {
+        statusDiv.style.display = 'block';
+        statusDiv.style.background = '#fef2f2';
+        statusDiv.style.border = '1px solid #fecaca';
+        statusDiv.style.color = '#991b1b';
+        statusDiv.innerHTML = '<i class="fas fa-exclamation-circle" style="margin-right: 6px;"></i>Please enter at least one phone number.';
+        return;
+    }
+
+    if (!formData.message) {
+        statusDiv.style.display = 'block';
+        statusDiv.style.background = '#fef2f2';
+        statusDiv.style.border = '1px solid #fecaca';
+        statusDiv.style.color = '#991b1b';
+        statusDiv.innerHTML = '<i class="fas fa-exclamation-circle" style="margin-right: 6px;"></i>No message content. Go back to Step 3 and enter your message.';
+        return;
+    }
+
+    // Get the first selected sender number
+    let fromNumber = '';
+    if (formData.selectedSenders && formData.selectedSenders.length > 0) {
+        const senderData = formData.selectedSenders[0];
+        try {
+            const parsed = JSON.parse(senderData);
+            fromNumber = parsed.number || parsed.id || senderData;
+        } catch (e) {
+            fromNumber = senderData;
+        }
+    }
+
+    if (!fromNumber) {
+        statusDiv.style.display = 'block';
+        statusDiv.style.background = '#fef2f2';
+        statusDiv.style.border = '1px solid #fecaca';
+        statusDiv.style.color = '#991b1b';
+        statusDiv.innerHTML = '<i class="fas fa-exclamation-circle" style="margin-right: 6px;"></i>No sender number selected. Go back to Step 2 and select a sender.';
+        return;
+    }
+
+    // Show sending state
+    testBtn.disabled = true;
+    testBtn.style.opacity = '0.6';
+    testBtn.style.cursor = 'not-allowed';
+    testBtn.innerHTML = '<i class="fas fa-spinner fa-spin" style="font-size: 12px;"></i> Sending...';
+
+    statusDiv.style.display = 'block';
+    statusDiv.style.background = '#eff6ff';
+    statusDiv.style.border = '1px solid #bfdbfe';
+    statusDiv.style.color = '#1e40af';
+    statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right: 6px;"></i>Sending test message...';
+
+    const sendData = new FormData();
+    sendData.append('test_numbers', testNumbers);
+    sendData.append('message', formData.message);
+    sendData.append('from_number', fromNumber);
+    sendData.append('message_type', formData.messageType || 'sms');
+
+    // Attach MMS files if present
+    if (formData.messageType === 'mms' && formData.mediaFiles && formData.mediaFiles.length > 0) {
+        formData.mediaFiles.forEach(file => {
+            sendData.append('message_files[]', file);
+        });
+    }
+
+    fetch('{{ route("customer.campaign.send.test") }}', {
+        method: 'POST',
+        headers: {
+            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+            'Accept': 'application/json'
+        },
+        body: sendData
+    })
+    .then(response => response.json())
+    .then(data => {
+        testBtn.disabled = false;
+        testBtn.style.opacity = '1';
+        testBtn.style.cursor = 'pointer';
+        testBtn.innerHTML = '<i class="fas fa-paper-plane" style="font-size: 12px;"></i> Send Test';
+
+        if (data.status === 'success') {
+            statusDiv.style.background = '#f0fdf4';
+            statusDiv.style.border = '1px solid #bbf7d0';
+            statusDiv.style.color = '#166534';
+            const sentList = data.sent_to.map(n => '<strong>' + n + '</strong>').join(', ');
+            statusDiv.innerHTML = '<i class="fas fa-check-circle" style="margin-right: 6px;"></i>' + data.message + '<br><span style="font-size: 12px; opacity: 0.8;">Sent to: ' + sentList + ' &mdash; check your phone in a moment.</span>';
+        } else {
+            statusDiv.style.background = '#fef2f2';
+            statusDiv.style.border = '1px solid #fecaca';
+            statusDiv.style.color = '#991b1b';
+            statusDiv.innerHTML = '<i class="fas fa-exclamation-circle" style="margin-right: 6px;"></i>' + (data.message || 'Failed to send test message.');
+        }
+    })
+    .catch(error => {
+        testBtn.disabled = false;
+        testBtn.style.opacity = '1';
+        testBtn.style.cursor = 'pointer';
+        testBtn.innerHTML = '<i class="fas fa-paper-plane" style="font-size: 12px;"></i> Send Test';
+
+        statusDiv.style.display = 'block';
+        statusDiv.style.background = '#fef2f2';
+        statusDiv.style.border = '1px solid #fecaca';
+        statusDiv.style.color = '#991b1b';
+        statusDiv.innerHTML = '<i class="fas fa-exclamation-circle" style="margin-right: 6px;"></i>Network error. Please try again.';
+        console.error('Test send error:', error);
+    });
 }
 
 function sendCampaign() {

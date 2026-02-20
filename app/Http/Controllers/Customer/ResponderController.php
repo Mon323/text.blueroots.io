@@ -224,7 +224,7 @@ class ResponderController extends Controller
             'name'=>'required|string|max:255',
             'status'=>'required|in:active,inactive',
             'keywords'=>'required|string',
-            'auto_reply'=>'required|string|max:1600',
+            'auto_reply'=>'nullable|string|max:1600',
             'contact_list'=>'nullable|exists:groups,id',
             'mms_files.*'=>'nullable|file|max:10240|mimes:jpeg,jpg,png,gif,bmp,webp,mp4,mov,avi,pdf,doc,docx'
         ]);
@@ -326,7 +326,7 @@ class ResponderController extends Controller
             'name'=>'required|string|max:255',
             'status'=>'required|in:active,inactive',
             'keywords'=>'required|string',
-            'auto_reply'=>'required|string|max:1600',
+            'auto_reply'=>'nullable|string|max:1600',
             'contact_list'=>'nullable|exists:groups,id',
             'mms_files.*'=>'nullable|file|max:10240|mimes:jpeg,jpg,png,gif,bmp,webp,mp4,mov,avi,pdf,doc,docx'
         ]);
