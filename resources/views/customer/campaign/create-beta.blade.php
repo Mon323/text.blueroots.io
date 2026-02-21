@@ -2994,37 +2994,52 @@ function sendCampaign() {
                     form.appendChild(input);
                 });
             } else if (formData.recipientType === 'import_xls' && formData.recipientData.file) {
-                const fileInput = document.createElement('input');
-                fileInput.type = 'file';
-                fileInput.name = 'import_xls';
-                fileInput.style.display = 'none';
+                // If large file was already imported via checkDuplicates(), send as group request
+                // to avoid re-importing the same file (double import fix)
+                if (importedGroupId) {
+                    // Override recipient_type to 'group' and pass the pre-imported group ID
+                    // This uses the existing proven group path in store() — no re-import needed
+                    const recipientTypeField = form.querySelector('input[name="recipient_type"]');
+                    if (recipientTypeField) {
+                        recipientTypeField.value = 'group';
+                    }
+                    const groupInput = document.createElement('input');
+                    groupInput.type = 'hidden';
+                    groupInput.name = 'groups[]';
+                    groupInput.value = importedGroupId;
+                    form.appendChild(groupInput);
+                    console.log('Using pre-imported group:', importedGroupId, '(skipping re-import)');
+                } else {
+                    // Small file — upload and import normally
+                    const fileInput = document.createElement('input');
+                    fileInput.type = 'file';
+                    fileInput.name = 'import_xls';
+                    fileInput.style.display = 'none';
 
-                // Create a new FileList with the selected file
-                const dt = new DataTransfer();
-                dt.items.add(formData.recipientData.file);
-                fileInput.files = dt.files;
+                    const dt = new DataTransfer();
+                    dt.items.add(formData.recipientData.file);
+                    fileInput.files = dt.files;
+                    form.appendChild(fileInput);
 
-                form.appendChild(fileInput);
-
-                // Add CSV mapping data if available
-                const csvMappingInput = document.getElementById('csv_mapping');
-                if (csvMappingInput && csvMappingInput.value) {
-                    const mappingInput = document.createElement('input');
-                    mappingInput.type = 'hidden';
-                    mappingInput.name = 'csv_mapping';
-                    mappingInput.value = csvMappingInput.value;
-                    form.appendChild(mappingInput);
-                    console.log('✅ Added CSV mapping data to form:', csvMappingInput.value);
+                    // Add CSV mapping data if available
+                    const csvMappingInput = document.getElementById('csv_mapping');
+                    if (csvMappingInput && csvMappingInput.value) {
+                        const mappingInput = document.createElement('input');
+                        mappingInput.type = 'hidden';
+                        mappingInput.name = 'csv_mapping';
+                        mappingInput.value = csvMappingInput.value;
+                        form.appendChild(mappingInput);
+                    }
                 }
 
-                // Add suppressed contacts if any (from suppression list feature)
+                // Add suppressed contacts if any (works for both group and import_xls paths)
                 if (window.suppressedContactsToRemove && window.suppressedContactsToRemove.length > 0) {
                     const suppressedInput = document.createElement('input');
                     suppressedInput.type = 'hidden';
                     suppressedInput.name = 'suppressed_contacts';
                     suppressedInput.value = JSON.stringify(window.suppressedContactsToRemove);
                     form.appendChild(suppressedInput);
-                    console.log('✅ Added suppressed contacts to form:', window.suppressedContactsToRemove.length, 'contacts');
+                    console.log('Added suppressed contacts:', window.suppressedContactsToRemove.length);
                 }
             }
         }

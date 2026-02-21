@@ -101,7 +101,7 @@ class CampaignCreateChunk implements ShouldQueue
         // MEMORY FIX 2026-02-02: Process contacts in small batches to avoid OOM on 100k+ campaigns
         // Instead of loading all contacts into memory, we process 2000 at a time
         $processedNumbers = []; // Track which numbers we've already processed (prevent duplicates)
-        $batchSize = 2000; // Process 2000 contacts at a time
+        $batchSize = 5000; // Process 5000 contacts at a time
         $totalProcessed = 0;
         
         Log::info('CampaignCreateChunk: Starting batch processing', [

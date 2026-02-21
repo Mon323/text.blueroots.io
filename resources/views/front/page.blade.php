@@ -28,7 +28,7 @@
                 <div class="col-lg-12 py-3">
                     <h2 class="title-section">{{get_settings('app_name')}} - {{$page->title}}</h2>
                     <div class="divider"></div>
-                    <p>{{$page->description}}</p>
+                    <div>{!! $page->description !!}</div>
                 </div>
                 <div class="col-lg-6 py-3 d-none">
                     <div class="img-fluid py-3 text-center">

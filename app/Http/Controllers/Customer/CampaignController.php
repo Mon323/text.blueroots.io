@@ -834,6 +834,13 @@ class CampaignController extends Controller
                     }
                 }
 
+                // Rename pre-imported group to campaign title (when sent via import → group path)
+                if ($request->title && count($groupIds) === 1) {
+                    Group::where('id', $groupIds[0])
+                        ->where('name', 'LIKE', 'Campaign Import%')
+                        ->update(['name' => $request->title]);
+                }
+
                 // DEBUG LOGGING
                 \Log::info('CampaignController: Group processing complete', [
                     'totalTo_count' => count($totalTo),
@@ -885,6 +892,23 @@ class CampaignController extends Controller
                     $onException = array_merge($onException, $chunkExceptions);
                 }
                 $to = array_values(array_diff($totalTo, $onException));
+
+                // Apply suppression list if provided (used when pre-imported group sent as recipient_type=group)
+                if ($request->has('suppressed_contacts') && $request->suppressed_contacts) {
+                    $suppressedContacts = json_decode($request->suppressed_contacts, true);
+                    if (is_array($suppressedContacts) && count($suppressedContacts) > 0) {
+                        $suppressedSet = array_flip($suppressedContacts);
+                        $beforeCount = count($to);
+                        $to = array_values(array_filter($to, function($num) use ($suppressedSet) {
+                            return !isset($suppressedSet[$num]);
+                        }));
+                        Log::info('CampaignController: Applied suppression list', [
+                            'before' => $beforeCount,
+                            'suppressed' => count($suppressedContacts),
+                            'after' => count($to)
+                        ]);
+                    }
+                }
 
             } else if (!isset($request->regenerate)) {
 

@@ -216,67 +216,29 @@ class RawCampaignContactsImport implements ToCollection, SkipsOnError, WithChunk
         }
 
 
-        // Split data into new contacts (need insert) and existing contacts (just link to group)
+        // SIMPLE: Just insert all contacts from the file
+        // Duplicates within the file are already removed by unique() above
         if($data){
-            // Get all phone numbers from this chunk
-            $chunkNumbers = array_column($data, 'number');
-
-            // Find which numbers already exist for this customer
-            $existingContacts = Contact::where('customer_id', $this->auth_user->id)
-                ->whereIn('number', $chunkNumbers)
-                ->select('id', 'number')
-                ->get()
-                ->keyBy('number');
-
-            $newData = [];
-            $existingContactIds = [];
-
-            foreach ($data as $row) {
-                if ($existingContacts->has($row['number'])) {
-                    // Contact already exists - just need to link to group
-                    $existingContactIds[] = $existingContacts->get($row['number'])->id;
-                } else {
-                    // New contact - needs insert
-                    $newData[] = $row;
-                }
+            foreach (array_chunk($data, 1000) as $contactChunk) {
+                Contact::insert($contactChunk);
             }
+        }
 
-            // Insert only genuinely new contacts
-            if (!empty($newData)) {
-                foreach (array_chunk($newData, 1000) as $contactChunk) {
-                    Contact::insert($contactChunk);
-                }
-            }
+        // Get IDs of all newly inserted contacts
+        $contactIds=Contact::where('unique_random_number',$unique_random_number)->pluck('id');
 
-            // Get IDs of newly inserted contacts
-            $newContactIds = Contact::where('unique_random_number', $unique_random_number)->pluck('id')->toArray();
+        // Link ALL of them to this group
+        foreach ($contactIds as $contact_id) {
+            $contactGroup[]=[
+                'customer_id'=>$this->auth_user->id,
+                'contact_id'=>$contact_id,
+                'group_id'=>$this->group_id,
+                'created_at'=>now(),
+            ];
+        }
 
-            // Combine new + existing contact IDs for group linking
-            $allContactIds = array_merge($newContactIds, $existingContactIds);
-
-            // Link all contacts to this group (skip if already linked)
-            $existingGroupLinks = DB::table('contact_groups')
-                ->where('group_id', $this->group_id)
-                ->whereIn('contact_id', $allContactIds)
-                ->pluck('contact_id')
-                ->toArray();
-
-            foreach ($allContactIds as $contact_id) {
-                if (!in_array($contact_id, $existingGroupLinks)) {
-                    $contactGroup[] = [
-                        'customer_id' => $this->auth_user->id,
-                        'contact_id' => $contact_id,
-                        'group_id' => $this->group_id,
-                        'created_at' => now(),
-                    ];
-                }
-            }
-
-            if (!empty($contactGroup)) {
-                foreach (array_chunk($contactGroup, 1000) as $contactGroupChunk) {
-                    ContactGroup::insert($contactGroupChunk);
-                }
-            }
+        foreach (array_chunk($contactGroup, 1000) as $contactGroupChunk) {
+            ContactGroup::insert($contactGroupChunk);
         }
 
 
