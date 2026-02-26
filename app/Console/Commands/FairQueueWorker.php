@@ -101,9 +101,10 @@ class FairQueueWorker extends Command
 
                     if ($processed > 0) {
                         $this->info("  [{$queue}] Processed {$processed} jobs");
+                        // Only refresh last_activity when jobs were actually processed
+                        // Otherwise stale queues never get cleaned up
+                        Redis::hset(CustomerQueueRouter::LAST_ACTIVITY_KEY, $queue, now()->timestamp);
                     }
-
-                    Redis::hset(CustomerQueueRouter::LAST_ACTIVITY_KEY, $queue, now()->timestamp);
                 } finally {
                     // Decrement worker count when done
                     Redis::decr($slotKey);

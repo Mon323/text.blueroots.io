@@ -1104,7 +1104,7 @@ html, body {
                             <i class="fas fa-link" style="margin-right: 0.5rem;"></i>Link detected
                         </div>
                         <label style="display: flex; align-items: flex-start; cursor: pointer;">
-                            <input type="checkbox" id="track-links-checkbox" checked style="margin-right: 0.75rem; width: 16px; height: 16px; margin-top: 2px;">
+                            <input type="checkbox" id="track-links-checkbox" style="margin-right: 0.75rem; width: 16px; height: 16px; margin-top: 2px;">
                             <div>
                                 <div style="font-weight: 600; color: #1e3a8a; margin-bottom: 0.25rem;">Track link clicks</div>
                                 <div style="font-size: 14px; color: #475569;">
@@ -1377,7 +1377,7 @@ let formData = {
     recipientType: 'manual',
     recipients: '',
     message: '',
-    trackLinks: true
+    trackLinks: false
 };
 
 // ============================================
@@ -2467,7 +2467,7 @@ function saveCurrentStep() {
             formData.message = document.getElementById('message-content').value;
             {
                 const trackLinksCheckbox = document.getElementById('track-links-checkbox');
-                formData.trackLinks = trackLinksCheckbox ? trackLinksCheckbox.checked : true;
+                formData.trackLinks = trackLinksCheckbox ? trackLinksCheckbox.checked : false;
             }
 
             // Save MMS files if any
@@ -2939,7 +2939,7 @@ function sendCampaign() {
 
         // Basic campaign data - match exact field names from original
         const trackLinksCheckbox = document.getElementById('track-links-checkbox');
-        const trackLinks = trackLinksCheckbox ? trackLinksCheckbox.checked : true;
+        const trackLinks = trackLinksCheckbox ? trackLinksCheckbox.checked : false;
         const basicFields = {
             'title': formData.title,
             'from_selected_type': formData.messageType,

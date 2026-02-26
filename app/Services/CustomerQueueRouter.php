@@ -81,12 +81,13 @@ class CustomerQueueRouter
         $threshold = now()->subMinutes($minutesInactive)->timestamp;
 
         foreach (self::getActiveQueues() as $queue) {
-            $lastActivity = Redis::hget(self::LAST_ACTIVITY_KEY, $queue);
+            $depth = self::getQueueDepth($queue);
 
-            if (!$lastActivity || $lastActivity < $threshold) {
-                $depth = self::getQueueDepth($queue);
-
-                if (($depth['total'] ?? 0) === 0) {
+            // Remove queues that have zero jobs (regardless of activity time)
+            // OR queues that have been inactive beyond the threshold
+            if (($depth['total'] ?? 0) === 0) {
+                $lastActivity = Redis::hget(self::LAST_ACTIVITY_KEY, $queue);
+                if (!$lastActivity || $lastActivity < $threshold) {
                     Redis::srem(self::REGISTRY_KEY, $queue);
                     Redis::hdel(self::LAST_ACTIVITY_KEY, $queue);
                     $removed++;

@@ -1068,8 +1068,8 @@ class CampaignController extends Controller
 
 
                 // TODO::Replace Message Link (optional)
-                // Default behavior is to track links (preserves existing behavior for older forms that don't send track_links)
-                $trackLinks = $request->has('track_links') ? $request->boolean('track_links') : true;
+                // Default behavior is to NOT track links unless explicitly enabled
+                $trackLinks = $request->has('track_links') ? $request->boolean('track_links') : false;
 
                 if ($trackLinks) {
                     $pattern = '#\bhttps?://[^,\s()<>]+(?:\([\w\d]+\)|([^,[:punct:]\s]|/))#';

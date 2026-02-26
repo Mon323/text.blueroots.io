@@ -100,6 +100,9 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     working_dir: /var/www
+    cpus: 0.5
+    mem_limit: 2G
+    mem_reservation: 512M
     volumes:
       - ./:/var/www
       - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini
@@ -130,6 +133,9 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     working_dir: /var/www
+    cpus: 0.3
+    mem_limit: 2G
+    mem_reservation: 512M
     volumes:
       - ./:/var/www
       - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini
