@@ -233,9 +233,12 @@ class CampaignCreateChunk implements ShouldQueue
 
                 $messageBody = $this->message->body ?? '';
                 $hasTags = preg_match('/\{[a-z_]+\}/i', $messageBody);
+                // Link tracking replaces URLs with unique per-contact links (contact__id placeholder)
+                // These must also be sent individually since each message body is unique
+                $hasLinkTracking = str_contains($messageBody, 'contact__id');
 
-                if ($hasTags) {
-                    Log::info('CampaignCreateChunk: Using individual API (personalized tags detected)', [
+                if ($hasTags || $hasLinkTracking) {
+                    Log::info('CampaignCreateChunk: Using individual API (personalized tags or link tracking detected)', [
                         'message_count' => count($createdEntries),
                         'tags_found' => 'yes',
                         'message_preview' => substr($messageBody, 0, 100)

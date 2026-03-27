@@ -96,7 +96,7 @@ class GroupController extends Controller
             "Cache-Control"       => "must-revalidate, post-check=0, pre-check=0",
             "Expires"             => "0"
         );
-        $columns = array('number','first_name','last_name','email','address','city','state','zip_code','company','note');
+        $columns = array('number','first_name','last_name','email','address','city','state','zip_code','company','note','unique_id');
         $callback = function() use($contacts, $columns) {
             $file = fopen('php://output', 'w');
             fputcsv($file, $columns);
@@ -111,8 +111,9 @@ class GroupController extends Controller
                 $row['zip_code']  = $contact->zip_code;
                 $row['company']  = $contact->company;
                 $row['note']  = $contact->note;
+                $row['unique_id']  = $contact->unique_id ?? '';
                 fputcsv($file, array($row['number'],$row['first_name'],$row['last_name'],$row['email'],$row['address'], $row['city'],
-                    $row['state'],$row['zip_code'],$row['company'],$row['note']));
+                    $row['state'],$row['zip_code'],$row['company'],$row['note'],$row['unique_id']));
             }
             fclose($file);
         };
